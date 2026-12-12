@@ -380,7 +380,18 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func launchAtLoginChanged() {
         let enabled = launchAtLoginCheckbox.state == .on
-        LoginItemService.setEnabled(enabled)
+        let ok = LoginItemService.setEnabled(enabled)
+        launchAtLoginCheckbox.state = LoginItemService.isEnabled ? .on : .off
+        if enabled && !ok {
+            let alert = NSAlert()
+            alert.messageText = L10n.t("자동 실행 설정 불가", "Cannot Enable Launch at Login")
+            alert.informativeText = L10n.t(
+                "Clipboard for macOS.app을 먼저 '응용 프로그램(Applications)' 폴더로 옮긴 뒤 실행해 주세요.",
+                "Please move Clipboard for macOS.app into your /Applications folder and relaunch it first."
+            )
+            alert.alertStyle = .warning
+            alert.runModal()
+        }
     }
 
     @objc private func openAccessibilityClicked() {

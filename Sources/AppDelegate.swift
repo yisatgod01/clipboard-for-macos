@@ -18,11 +18,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var onboardingController = OnboardingWindowController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if isAnotherInstanceRunning() {
+            NSApp.terminate(nil)
+            return
+        }
+
         setupEditMenu()
         setupStatusItem()
         setupControllers()
         setupHotKey()
         store.startMonitoring()
+        LoginItemService.refreshIfEnabled()
 
         NotificationCenter.default.addObserver(
             self,
@@ -43,6 +49,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.onboardingController.showOnboarding()
             }
         }
+    }
+
+    private func isAnotherInstanceRunning() -> Bool {
+        guard let bundleID = Bundle.main.bundleIdentifier else { return false }
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+        let currentPID = ProcessInfo.processInfo.processIdentifier
+        return running.contains(where: { $0.processIdentifier != currentPID })
     }
 
     private func setupEditMenu() {

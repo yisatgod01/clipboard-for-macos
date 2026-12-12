@@ -63,6 +63,7 @@ FRAMEWORKS=(
   -framework Cocoa
   -framework Carbon
   -framework ApplicationServices
+  -framework ServiceManagement
 )
 
 rm -rf "$APP_BUNDLE"

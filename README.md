@@ -2,6 +2,16 @@
 
 Windows-style clipboard history (`Win + V`) for macOS — remember multiple screenshots and copied texts, then pick and paste instantly. Works even on older Macs (**macOS 10.15 Catalina / macOS 11 Big Sur and later**, Intel & Apple Silicon).
 
+<p align="center">
+  <img src="docs/screenshot-main.png" alt="Clipboard for macOS — Multiple Screenshots History" width="330" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshot-permission.png" alt="Clipboard for macOS — First-run Accessibility Permission Banner" width="330" />
+</p>
+<p align="center">
+  <sub>Left: Multiple screenshots & clips ready to paste · Right: Built-in one-click Accessibility setup banner on first launch</sub><br/>
+  <sub>좌: 여러 장의 스크린샷·복사 기록 목록 · 우: 첫 실행 시 손쉬운 사용 권한 안내 배너</sub>
+</p>
+
 ---
 
 <details open>

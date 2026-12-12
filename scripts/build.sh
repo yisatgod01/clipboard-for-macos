@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+APP_BUNDLE_NAME="Clipboard for macOS"
+EXECUTABLE_NAME="ClipboardForMacOS"
+ARCHIVE_PREFIX="Clipboard-for-macOS"
+BUILD_DIR="$ROOT_DIR/build"
+APP_BUNDLE="$BUILD_DIR/${APP_BUNDLE_NAME}.app"
+CONTENTS_DIR="$APP_BUNDLE/Contents"
+MACOS_DIR="$CONTENTS_DIR/MacOS"
+RESOURCES_DIR="$CONTENTS_DIR/Resources"
+
+UNIVERSAL=false
+INSTALL=false
+MAKE_ZIP=false
+
+for arg in "$@"; do
+  case "$arg" in
+    --universal) UNIVERSAL=true ;;
+    --install)   INSTALL=true ;;
+    --zip)       MAKE_ZIP=true ;;
+    -h|--help)
+      echo "Usage: $0 [--universal] [--install] [--zip]"
+      echo "  --universal  Build Universal Binary (x86_64 macOS 10.15+ & arm64 macOS 11.0+)"
+      echo "  --install    Copy '${APP_BUNDLE_NAME}.app' to /Applications"
+      echo "  --zip        Package build/${ARCHIVE_PREFIX}-*.zip"
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $arg" >&2
+      exit 1
+      ;;
+  esac
+done
+
+if ! command -v swiftc >/dev/null 2>&1; then
+  echo "Error: swiftc not found. Run 'xcode-select --install' first." >&2
+  exit 1
+fi
+
+SDK_PATH="$(xcrun --show-sdk-path)"
+SOURCES=(
+  "$ROOT_DIR/Sources/Models/ClipboardItem.swift"
+  "$ROOT_DIR/Sources/Models/AppSettings.swift"
+  "$ROOT_DIR/Sources/Services/ClipboardStore.swift"
+  "$ROOT_DIR/Sources/Services/HotKeyManager.swift"
+  "$ROOT_DIR/Sources/Services/PasteService.swift"
+  "$ROOT_DIR/Sources/Services/LoginItemService.swift"
+  "$ROOT_DIR/Sources/UI/IconFactory.swift"
+  "$ROOT_DIR/Sources/UI/ClipboardRowView.swift"
+  "$ROOT_DIR/Sources/UI/ClipboardPopupController.swift"
+  "$ROOT_DIR/Sources/UI/ShortcutRecorderView.swift"
+  "$ROOT_DIR/Sources/UI/PreferencesWindowController.swift"
+  "$ROOT_DIR/Sources/AppDelegate.swift"
+  "$ROOT_DIR/Sources/main.swift"
+)
+
+FRAMEWORKS=(
+  -framework Cocoa
+  -framework Carbon
+  -framework ApplicationServices
+)
+
+rm -rf "$APP_BUNDLE"
+mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
+
+if $UNIVERSAL; then
+  echo "==> Compiling x86_64 (macOS 10.15+)..."
+  swiftc -O -swift-version 5 \
+    -sdk "$SDK_PATH" \
+    -target x86_64-apple-macos10.15 \
+    "${SOURCES[@]}" \
+    "${FRAMEWORKS[@]}" \
+    -o "$BUILD_DIR/${EXECUTABLE_NAME}_x86_64"
+
+  echo "==> Compiling arm64 (macOS 11.0+)..."
+  swiftc -O -swift-version 5 \
+    -sdk "$SDK_PATH" \
+    -target arm64-apple-macos11.0 \
+    "${SOURCES[@]}" \
+    "${FRAMEWORKS[@]}" \
+    -o "$BUILD_DIR/${EXECUTABLE_NAME}_arm64"
+
+  echo "==> Merging Universal Binary with lipo..."
+  lipo -create \
+    "$BUILD_DIR/${EXECUTABLE_NAME}_x86_64" \
+    "$BUILD_DIR/${EXECUTABLE_NAME}_arm64" \
+    -output "$MACOS_DIR/$EXECUTABLE_NAME"
+
+  rm -f "$BUILD_DIR/${EXECUTABLE_NAME}_x86_64" "$BUILD_DIR/${EXECUTABLE_NAME}_arm64"
+else
+  ARCH="$(uname -m)"
+  if [[ "$ARCH" == "arm64" ]]; then
+    TARGET="arm64-apple-macos11.0"
+  else
+    TARGET="x86_64-apple-macos10.15"
+  fi
+  echo "==> Compiling native binary ($TARGET)..."
+  swiftc -O -swift-version 5 \
+    -sdk "$SDK_PATH" \
+    -target "$TARGET" \
+    "${SOURCES[@]}" \
+    "${FRAMEWORKS[@]}" \
+    -o "$MACOS_DIR/$EXECUTABLE_NAME"
+fi
+
+echo "==> Copying Info.plist..."
+cp "$ROOT_DIR/Resources/Info.plist" "$CONTENTS_DIR/Info.plist"
+
+if command -v iconutil >/dev/null 2>&1; then
+  echo "==> Generating AppIcon.icns..."
+  ICONSET_DIR="$BUILD_DIR/AppIcon.iconset"
+  rm -rf "$ICONSET_DIR"
+  if swift "$ROOT_DIR/scripts/generate_icon.swift" "$ICONSET_DIR"; then
+    iconutil -c icns "$ICONSET_DIR" -o "$RESOURCES_DIR/AppIcon.icns" || true
+  fi
+  rm -rf "$ICONSET_DIR"
+fi
+
+echo "==> Ad-hoc code signing..."
+codesign --force --deep --sign - "$APP_BUNDLE"
+
+echo "==> Built: $APP_BUNDLE"
+file "$MACOS_DIR/$EXECUTABLE_NAME"
+
+if $MAKE_ZIP; then
+  if $UNIVERSAL; then
+    ZIP_NAME="${ARCHIVE_PREFIX}-Universal.zip"
+  else
+    ZIP_NAME="${ARCHIVE_PREFIX}-$(uname -m).zip"
+  fi
+  echo "==> Creating archive: $BUILD_DIR/$ZIP_NAME"
+  (cd "$BUILD_DIR" && ditto -c -k --sequesterRsrc --keepParent "${APP_BUNDLE_NAME}.app" "$ZIP_NAME")
+fi
+
+if $INSTALL; then
+  echo "==> Installing to /Applications/${APP_BUNDLE_NAME}.app..."
+  rm -rf "/Applications/${APP_BUNDLE_NAME}.app"
+  cp -R "$APP_BUNDLE" "/Applications/${APP_BUNDLE_NAME}.app"
+  echo "Done! Launch from /Applications/${APP_BUNDLE_NAME}.app"
+fi

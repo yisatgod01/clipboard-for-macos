@@ -138,6 +138,12 @@ cd clipboard-for-macos
 
 See [ROADMAP.md](ROADMAP.md) for upcoming features, Apple Notarization & Homebrew distribution plans, and Mac App Store considerations.
 
+## Support
+
+**Clipboard for macOS** is 100% free and open source. If it saves you time or makes your workflow smoother, feel free to support future updates and Apple notarization with a coffee!
+
+<a href="https://buymeacoffee.com/yisatgod01" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="40" /></a>
+
 ## License
 
 [MIT License](LICENSE)

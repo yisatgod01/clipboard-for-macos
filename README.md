@@ -134,6 +134,10 @@ cd clipboard-for-macos
 
 ---
 
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md) for upcoming features, Apple Notarization & Homebrew distribution plans, and Mac App Store considerations.
+
 ## License
 
 [MIT License](LICENSE)

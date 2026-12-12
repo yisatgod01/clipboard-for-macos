@@ -153,6 +153,21 @@ if $MAKE_DMG; then
   mkdir -p "$DMG_STAGE"
   cp -R "$APP_BUNDLE" "$DMG_STAGE/"
   ln -s /Applications "$DMG_STAGE/Applications"
+  cat > "$DMG_STAGE/README - First Launch.txt" <<'EOF'
+Clipboard for macOS — First Launch Guide (최초 1회 실행 안내)
+
+[English]
+1. Drag "Clipboard for macOS.app" into the "Applications" folder.
+2. Open Applications, right-click "Clipboard for macOS.app" -> Open -> click Open (one-time only).
+   * After opening once, double-click and auto-launch work normally without warnings.
+   * Support Apple Notarization ($99/yr): https://buymeacoffee.com/yisatgod01
+
+[한국어]
+1. "Clipboard for macOS.app"을 옆의 "Applications" 폴더로 드래그하세요.
+2. 응용 프로그램(Applications) 폴더에서 앱을 우클릭 -> 열기 -> '열기' 클릭 (최초 1회만).
+   * 한 번 열어두면 다음부터는 더블클릭과 재부팅 자동 실행 모두 경고 없이 바로 열립니다.
+   * Apple 공증(연 $99) 후원하기: https://buymeacoffee.com/yisatgod01
+EOF
   hdiutil create \
     -volname "$APP_BUNDLE_NAME" \
     -srcfolder "$DMG_STAGE" \

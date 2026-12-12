@@ -38,10 +38,11 @@ Windows-style clipboard history (`Win + V`) for macOS — remember multiple scre
 #### Option 1: Download Pre-built DMG Installer (Recommended)
 1. Download **`Clipboard-for-macOS-Universal.dmg`** from [Releases](https://github.com/yisatgod01/clipboard-for-macos/releases) and double-click it
 2. Drag **`Clipboard for macOS.app`** onto the **`Applications`** folder shortcut inside the window
-3. On first launch, if macOS shows an unverified developer warning, right-click the app → **Open**, or run once in Terminal:
-   ```bash
-   xattr -cr "/Applications/Clipboard for macOS.app"
-   ```
+3. **First launch only (one-time)**: Open `/Applications`, **right-click `Clipboard for macOS.app` → Open → click Open** *(double-clicking is blocked once by macOS Gatekeeper because this free open-source build is not yet Apple-notarized; after opening once via right-click, double-click & auto-launch work normally)*.
+   - Or run once in Terminal:
+     ```bash
+     xattr -cr "/Applications/Clipboard for macOS.app"
+     ```
 
 #### Option 2: Build Locally (No Xcode IDE Required)
 Requires only Apple Command Line Tools (`xcode-select --install`):
@@ -98,10 +99,11 @@ On first launch, **Clipboard for macOS** opens a quick Setup Guide for:
 #### 방법 1: DMG 설치 파일로 바로 다운로드 (추천)
 1. [Releases](https://github.com/yisatgod01/clipboard-for-macos/releases) 페이지에서 **`Clipboard-for-macOS-Universal.dmg`** 다운로드 후 더블클릭
 2. 열린 창에서 **`Clipboard for macOS.app`**을 옆의 **`Applications`** 폴더 아이콘으로 드래그
-3. 처음 실행 시 macOS 보안 경고가 뜨면 **우클릭 → 열기** 또는 터미널에서 아래 명령어 1회 실행:
-   ```bash
-   xattr -cr "/Applications/Clipboard for macOS.app"
-   ```
+3. **최초 1회 실행 방법**: `응용 프로그램(Applications)` 폴더에서 **`Clipboard for macOS.app` 우클릭 → 열기 → 팝업에서 '열기' 클릭** *(무료 오픈소스 빌드라 아직 유료 Apple 공증이 없어 최초 1회만 더블클릭이 차단됩니다. 한 번 열어두면 다음부터는 더블클릭과 재부팅 자동 실행 모두 경고 없이 바로 열립니다.)*
+   - 또는 터미널에서 1회 실행:
+     ```bash
+     xattr -cr "/Applications/Clipboard for macOS.app"
+     ```
 
 #### 방법 2: 맥북에서 직접 빌드하기 (Xcode 불필요)
 Apple Command Line Tools만 있으면 5초 안에 빌드됩니다 (`xcode-select --install`):
@@ -138,9 +140,13 @@ cd clipboard-for-macos
 
 See [ROADMAP.md](ROADMAP.md) for upcoming features, Apple Notarization & Homebrew distribution plans, and Mac App Store considerations.
 
-## Support
+## Support · Apple Notarization Goal ☕
 
-**Clipboard for macOS** is 100% free and open source. If it saves you time or makes your workflow smoother, feel free to support future updates and Apple notarization with a coffee!
+**Clipboard for macOS** is 100% free and open source. Because it is not yet signed with a paid Apple Developer ID ($99/yr), macOS currently requires **Right-click → Open** on first launch.
+
+All coffee support goes directly toward **Apple Developer Notarization**, so future releases open cleanly with a single double-click!
+
+> **안내**: 100% 무료 오픈소스로 운영 중이라 아직 유료 Apple Developer 공증(연 $99)이 적용되어 있지 않습니다. Buy Me a Coffee 후원이 모이면 가장 먼저 **Apple 공증**을 적용해, 누구나 경고창 없이 더블클릭만으로 실행할 수 있도록 업데이트할 예정입니다! ☕
 
 <a href="https://buymeacoffee.com/yisatgod01" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="40" /></a>
 

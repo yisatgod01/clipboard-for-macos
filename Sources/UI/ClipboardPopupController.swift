@@ -9,6 +9,7 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
     private let store: ClipboardStore
     private let panel: FloatingPanel
     private let searchField = NSSearchField()
+    private let selectSaveButton = NSButton(title: "", target: nil, action: nil)
     private let settingsButton = NSButton()
     private let clearButton = NSButton()
     private let tableView = NSTableView()
@@ -16,12 +17,29 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
     private let emptyLabel = NSTextField(wrappingLabelWithString: "")
     private let footerHintLabel = NSTextField(labelWithString: "")
     private let countLabel = NSTextField(labelWithString: "")
+
     private let accessibilityBanner = NSView()
     private let bannerLabel = NSTextField(labelWithString: "")
     private let grantButton = NSButton(title: "", target: nil, action: nil)
     private var bannerHeightConstraint: NSLayoutConstraint?
 
+    private let selectionBar = NSView()
+    private let folderPathLabel = NSTextField(labelWithString: "")
+    private let changeFolderButton = NSButton(title: "", target: nil, action: nil)
+    private let saveSelectedButton = NSButton(title: "", target: nil, action: nil)
+    private var selectionBarHeightConstraint: NSLayoutConstraint?
+
+    private let toastBanner = NSView()
+    private let toastButton = NSButton(title: "", target: nil, action: nil)
+    private var toastHeightConstraint: NSLayoutConstraint?
+    private var toastTimer: Timer?
+    private var lastSavedRevealURL: URL?
+
     private var displayedItems: [ClipboardItem] = []
+    private var isSelectionMode = false
+    private var selectedForSaveIDs = Set<UUID>()
+    private var isChoosingFolder = false
+
     private var previousApp: NSRunningApplication?
     private var localKeyMonitor: Any?
     private var globalMouseMonitor: Any?
@@ -35,7 +53,7 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
     init(store: ClipboardStore) {
         self.store = store
         self.panel = FloatingPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 370, height: 480),
+            contentRect: NSRect(x: 0, y: 0, width: 386, height: 500),
             styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -61,6 +79,7 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
 
     deinit {
         removeMonitors()
+        toastTimer?.invalidate()
         NotificationCenter.default.removeObserver(self)
     }
 
@@ -99,12 +118,20 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         searchField.translatesAutoresizingMaskIntoConstraints = false
         headerView.addSubview(searchField)
 
+        selectSaveButton.target = self
+        selectSaveButton.action = #selector(toggleSelectionModeClicked)
+        selectSaveButton.bezelStyle = .rounded
+        selectSaveButton.controlSize = .small
+        selectSaveButton.font = NSFont.systemFont(ofSize: 11, weight: .medium)
+        selectSaveButton.translatesAutoresizingMaskIntoConstraints = false
+        headerView.addSubview(selectSaveButton)
+
         configureHeaderButton(clearButton, symbol: "trash", fallback: L10n.clearFallback, tooltip: L10n.clearTooltip, action: #selector(clearClicked))
         configureHeaderButton(settingsButton, symbol: "gearshape", fallback: L10n.settingsFallback, tooltip: L10n.settingsTooltip, action: #selector(settingsClicked))
         headerView.addSubview(clearButton)
         headerView.addSubview(settingsButton)
 
-        // Accessibility warning banner (hidden once permission is granted)
+        // Accessibility warning banner
         accessibilityBanner.wantsLayer = true
         accessibilityBanner.layer?.backgroundColor = NSColor.systemOrange.withAlphaComponent(0.16).cgColor
         accessibilityBanner.translatesAutoresizingMaskIntoConstraints = false
@@ -172,6 +199,75 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         emptyLabel.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(emptyLabel)
 
+        // Toast feedback banner (shown briefly after saving images)
+        toastBanner.wantsLayer = true
+        toastBanner.layer?.backgroundColor = NSColor.systemGreen.withAlphaComponent(0.18).cgColor
+        toastBanner.translatesAutoresizingMaskIntoConstraints = false
+        toastBanner.isHidden = true
+        root.addSubview(toastBanner)
+
+        toastButton.isBordered = false
+        toastButton.target = self
+        toastButton.action = #selector(toastClicked)
+        toastButton.font = NSFont.systemFont(ofSize: 11, weight: .medium)
+        toastButton.contentTintColor = .systemGreen
+        toastButton.alignment = .center
+        toastButton.translatesAutoresizingMaskIntoConstraints = false
+        toastBanner.addSubview(toastButton)
+
+        NSLayoutConstraint.activate([
+            toastButton.leadingAnchor.constraint(equalTo: toastBanner.leadingAnchor, constant: 10),
+            toastButton.trailingAnchor.constraint(equalTo: toastBanner.trailingAnchor, constant: -10),
+            toastButton.centerYAnchor.constraint(equalTo: toastBanner.centerYAnchor)
+        ])
+
+        let toastHeight = toastBanner.heightAnchor.constraint(equalToConstant: 0)
+        self.toastHeightConstraint = toastHeight
+
+        // Multi-select screenshot save bar
+        selectionBar.wantsLayer = true
+        selectionBar.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.10).cgColor
+        selectionBar.translatesAutoresizingMaskIntoConstraints = false
+        selectionBar.isHidden = true
+        root.addSubview(selectionBar)
+
+        folderPathLabel.font = NSFont.systemFont(ofSize: 11)
+        folderPathLabel.textColor = .secondaryLabelColor
+        folderPathLabel.lineBreakMode = .byTruncatingMiddle
+        folderPathLabel.translatesAutoresizingMaskIntoConstraints = false
+        selectionBar.addSubview(folderPathLabel)
+
+        changeFolderButton.target = self
+        changeFolderButton.action = #selector(changeFolderClicked)
+        changeFolderButton.bezelStyle = .rounded
+        changeFolderButton.controlSize = .small
+        changeFolderButton.font = NSFont.systemFont(ofSize: 10.5)
+        changeFolderButton.translatesAutoresizingMaskIntoConstraints = false
+        selectionBar.addSubview(changeFolderButton)
+
+        saveSelectedButton.target = self
+        saveSelectedButton.action = #selector(saveSelectedClicked)
+        saveSelectedButton.bezelStyle = .rounded
+        saveSelectedButton.controlSize = .small
+        saveSelectedButton.font = NSFont.systemFont(ofSize: 11, weight: .semibold)
+        saveSelectedButton.translatesAutoresizingMaskIntoConstraints = false
+        selectionBar.addSubview(saveSelectedButton)
+
+        NSLayoutConstraint.activate([
+            folderPathLabel.leadingAnchor.constraint(equalTo: selectionBar.leadingAnchor, constant: 10),
+            folderPathLabel.centerYAnchor.constraint(equalTo: selectionBar.centerYAnchor),
+            folderPathLabel.trailingAnchor.constraint(lessThanOrEqualTo: changeFolderButton.leadingAnchor, constant: -6),
+
+            changeFolderButton.trailingAnchor.constraint(equalTo: saveSelectedButton.leadingAnchor, constant: -6),
+            changeFolderButton.centerYAnchor.constraint(equalTo: selectionBar.centerYAnchor),
+
+            saveSelectedButton.trailingAnchor.constraint(equalTo: selectionBar.trailingAnchor, constant: -10),
+            saveSelectedButton.centerYAnchor.constraint(equalTo: selectionBar.centerYAnchor)
+        ])
+
+        let selBarHeight = selectionBar.heightAnchor.constraint(equalToConstant: 0)
+        self.selectionBarHeightConstraint = selBarHeight
+
         // Bottom separator & footer
         let bottomDivider = NSBox()
         bottomDivider.boxType = .separator
@@ -201,17 +297,20 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
 
             searchField.leadingAnchor.constraint(equalTo: headerView.leadingAnchor, constant: 12),
             searchField.centerYAnchor.constraint(equalTo: headerView.centerYAnchor),
-            searchField.trailingAnchor.constraint(equalTo: clearButton.leadingAnchor, constant: -8),
+            searchField.trailingAnchor.constraint(equalTo: selectSaveButton.leadingAnchor, constant: -6),
 
-            settingsButton.trailingAnchor.constraint(equalTo: headerView.trailingAnchor, constant: -10),
-            settingsButton.centerYAnchor.constraint(equalTo: headerView.centerYAnchor),
-            settingsButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 26),
-            settingsButton.heightAnchor.constraint(equalToConstant: 26),
+            selectSaveButton.trailingAnchor.constraint(equalTo: clearButton.leadingAnchor, constant: -4),
+            selectSaveButton.centerYAnchor.constraint(equalTo: headerView.centerYAnchor),
 
             clearButton.trailingAnchor.constraint(equalTo: settingsButton.leadingAnchor, constant: -4),
             clearButton.centerYAnchor.constraint(equalTo: headerView.centerYAnchor),
-            clearButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 26),
+            clearButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 24),
             clearButton.heightAnchor.constraint(equalToConstant: 26),
+
+            settingsButton.trailingAnchor.constraint(equalTo: headerView.trailingAnchor, constant: -10),
+            settingsButton.centerYAnchor.constraint(equalTo: headerView.centerYAnchor),
+            settingsButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 24),
+            settingsButton.heightAnchor.constraint(equalToConstant: 26),
 
             topDivider.topAnchor.constraint(equalTo: headerView.bottomAnchor),
             topDivider.leadingAnchor.constraint(equalTo: root.leadingAnchor),
@@ -225,12 +324,22 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
             scrollView.topAnchor.constraint(equalTo: accessibilityBanner.bottomAnchor, constant: 4),
             scrollView.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: bottomDivider.topAnchor, constant: -4),
+            scrollView.bottomAnchor.constraint(equalTo: toastBanner.topAnchor, constant: -4),
 
             emptyLabel.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
             emptyLabel.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor),
             emptyLabel.leadingAnchor.constraint(greaterThanOrEqualTo: root.leadingAnchor, constant: 24),
             emptyLabel.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -24),
+
+            toastBanner.bottomAnchor.constraint(equalTo: selectionBar.topAnchor),
+            toastBanner.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            toastBanner.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            toastHeight,
+
+            selectionBar.bottomAnchor.constraint(equalTo: bottomDivider.topAnchor),
+            selectionBar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            selectionBar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            selBarHeight,
 
             bottomDivider.bottomAnchor.constraint(equalTo: footerView.topAnchor),
             bottomDivider.leadingAnchor.constraint(equalTo: root.leadingAnchor),
@@ -252,6 +361,8 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
 
     private func applyLocalization() {
         searchField.placeholderString = L10n.searchPlaceholder
+        selectSaveButton.title = isSelectionMode ? L10n.selectSaveDone : L10n.selectSaveButton
+        selectSaveButton.toolTip = L10n.selectSaveTooltip
         clearButton.toolTip = L10n.clearTooltip
         settingsButton.toolTip = L10n.settingsTooltip
         if clearButton.image == nil { clearButton.title = L10n.clearFallback }
@@ -259,8 +370,20 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         bannerLabel.stringValue = L10n.accessBannerText
         grantButton.title = L10n.openPermissionButton
         emptyLabel.stringValue = L10n.emptyStateText
-        footerHintLabel.stringValue = L10n.footerHint
+        footerHintLabel.stringValue = isSelectionMode ? L10n.selectModeHint : L10n.footerHint
         countLabel.stringValue = L10n.itemCount(displayedItems.count)
+        updateSelectionBarUI()
+    }
+
+    private func updateSelectionBarUI() {
+        selectionBar.isHidden = !isSelectionMode
+        selectionBarHeightConstraint?.constant = isSelectionMode ? 40 : 0
+        folderPathLabel.stringValue = "📁 \(AppSettings.shared.screenshotSaveFolderDisplayName)"
+        changeFolderButton.title = L10n.changeFolderButton
+        saveSelectedButton.title = L10n.saveSelectedButton(selectedForSaveIDs.count)
+        saveSelectedButton.isEnabled = !selectedForSaveIDs.isEmpty
+        selectSaveButton.title = isSelectionMode ? L10n.selectSaveDone : L10n.selectSaveButton
+        footerHintLabel.stringValue = isSelectionMode ? L10n.selectModeHint : L10n.footerHint
     }
 
     @objc private func handleSettingsChanged() {
@@ -297,30 +420,48 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         if panel.isVisible {
             hide()
         } else {
-            show()
+            show(focusSearch: true)
         }
     }
 
-    func show() {
+    func show(focusSearch: Bool = true) {
         let frontmost = NSWorkspace.shared.frontmostApplication
         if frontmost?.bundleIdentifier != Bundle.main.bundleIdentifier {
             previousApp = frontmost
         }
 
+        if !focusSearch && panel.isVisible {
+            // Already open (e.g., taking consecutive screenshots): refresh seamlessly
+            applyLocalization()
+            updateAccessibilityBanner()
+            reloadData(selectFirst: true)
+            return
+        }
+
+        isSelectionMode = false
+        selectedForSaveIDs.removeAll()
         searchField.stringValue = ""
         applyLocalization()
         updateAccessibilityBanner()
         reloadData(selectFirst: true)
         positionPanel()
 
-        NSApp.activate(ignoringOtherApps: true)
-        panel.makeKeyAndOrderFront(nil)
-        panel.makeFirstResponder(searchField)
+        if focusSearch {
+            NSApp.activate(ignoringOtherApps: true)
+            panel.makeKeyAndOrderFront(nil)
+            panel.makeFirstResponder(searchField)
+        } else {
+            // Auto-shown on screenshot capture: display immediately without stealing focus
+            panel.orderFrontRegardless()
+        }
 
         installMonitors()
     }
 
     func hide() {
+        isSelectionMode = false
+        selectedForSaveIDs.removeAll()
+        hideToast()
         removeMonitors()
         panel.orderOut(nil)
     }
@@ -329,6 +470,28 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         let needsPermission = AppSettings.shared.autoPaste && !PasteService.isAccessibilityTrusted(prompt: false)
         accessibilityBanner.isHidden = !needsPermission
         bannerHeightConstraint?.constant = needsPermission ? 32 : 0
+    }
+
+    private func showToast(message: String, isError: Bool = false, revealURL: URL? = nil) {
+        toastTimer?.invalidate()
+        lastSavedRevealURL = revealURL
+        toastBanner.layer?.backgroundColor = (isError ? NSColor.systemRed : NSColor.systemGreen).withAlphaComponent(0.18).cgColor
+        toastButton.contentTintColor = isError ? .systemRed : .systemGreen
+        toastButton.title = message
+        toastBanner.isHidden = false
+        toastHeightConstraint?.constant = 30
+
+        toastTimer = Timer.scheduledTimer(withTimeInterval: 4.0, repeats: false) { [weak self] _ in
+            self?.hideToast()
+        }
+    }
+
+    private func hideToast() {
+        toastTimer?.invalidate()
+        toastTimer = nil
+        toastBanner.isHidden = true
+        toastHeightConstraint?.constant = 0
+        lastSavedRevealURL = nil
     }
 
     private func positionPanel() {
@@ -369,12 +532,20 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
     private func reloadData(selectFirst: Bool = false) {
         let previousSelectedRow = tableView.selectedRow
         displayedItems = store.filteredItems(query: searchField.stringValue)
+
+        let validImageIDs = Set(displayedItems.filter { $0.kind == .image }.map { $0.id })
+        selectedForSaveIDs = selectedForSaveIDs.intersection(validImageIDs)
+
+        let hasAnyImage = displayedItems.contains(where: { $0.kind == .image })
+        selectSaveButton.isEnabled = hasAnyImage || isSelectionMode
+
         tableView.reloadData()
 
         emptyLabel.isHidden = !displayedItems.isEmpty
         countLabel.stringValue = L10n.itemCount(displayedItems.count)
+        updateSelectionBarUI()
 
-        if !displayedItems.isEmpty {
+        if !displayedItems.isEmpty && !isSelectionMode {
             let targetRow: Int
             if selectFirst {
                 targetRow = 0
@@ -398,7 +569,7 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         let selected = tableView.selectedRow
         for row in 0..<tableView.numberOfRows {
             if let cell = tableView.view(atColumn: 0, row: row, makeIfNecessary: false) as? ClipboardRowView {
-                cell.setSelected(row == selected)
+                cell.setSelected(!isSelectionMode && row == selected)
             }
         }
     }
@@ -411,6 +582,29 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         PasteService.paste(item: item, into: targetApp, store: store)
     }
 
+    private func saveSingleImage(id: UUID) {
+        let folder = AppSettings.shared.screenshotSaveFolderURL
+        if let savedURL = store.saveImage(id: id, to: folder) {
+            showToast(message: L10n.savedSingleToast(savedURL.lastPathComponent), revealURL: savedURL)
+        } else {
+            showToast(message: L10n.saveFailedToast, isError: true)
+        }
+    }
+
+    private func toggleCheckForSave(at row: Int) {
+        guard row >= 0, row < displayedItems.count else { return }
+        let item = displayedItems[row]
+        guard item.kind == .image else { return }
+
+        if selectedForSaveIDs.contains(item.id) {
+            selectedForSaveIDs.remove(item.id)
+        } else {
+            selectedForSaveIDs.insert(item.id)
+        }
+        tableView.reloadData(forRowIndexes: IndexSet(integer: row), columnIndexes: IndexSet(integer: 0))
+        updateSelectionBarUI()
+    }
+
     private func installMonitors() {
         removeMonitors()
 
@@ -420,7 +614,7 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         }
 
         globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            guard let self = self, self.panel.isVisible else { return }
+            guard let self = self, self.panel.isVisible, !self.isChoosingFolder else { return }
             let location = NSEvent.mouseLocation
             if !NSPointInRect(location, self.panel.frame) {
                 self.hide()
@@ -442,10 +636,25 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
     private func handleLocalKeyEvent(_ event: NSEvent) -> NSEvent? {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
 
-        // Escape closes popup
-        if event.keyCode == 53 {
+        if event.keyCode == 53 { // Escape
+            if isSelectionMode {
+                isSelectionMode = false
+                selectedForSaveIDs.removeAll()
+                reloadData(selectFirst: false)
+                return nil
+            }
             hide()
             return nil
+        }
+
+        if isSelectionMode {
+            if event.keyCode == 36 || event.keyCode == 76 { // Return saves selected
+                if !selectedForSaveIDs.isEmpty {
+                    saveSelectedClicked()
+                    return nil
+                }
+            }
+            return event
         }
 
         // Cmd + 1..9 quick paste
@@ -476,7 +685,6 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
             }
         }
 
-        // Arrow Up / Down / Return
         if event.keyCode == 126 { // Up
             moveSelection(delta: -1)
             return nil
@@ -517,7 +725,80 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
     @objc private func tableRowClicked() {
         let clicked = tableView.clickedRow
         guard clicked >= 0, clicked < displayedItems.count else { return }
-        pasteItem(at: clicked)
+        if isSelectionMode {
+            toggleCheckForSave(at: clicked)
+        } else {
+            pasteItem(at: clicked)
+        }
+    }
+
+    @objc private func toggleSelectionModeClicked() {
+        isSelectionMode.toggle()
+        selectedForSaveIDs.removeAll()
+        if isSelectionMode {
+            // Pre-select the newest screenshot for convenience
+            if let firstImage = displayedItems.first(where: { $0.kind == .image }) {
+                selectedForSaveIDs.insert(firstImage.id)
+            }
+        }
+        reloadData(selectFirst: false)
+    }
+
+    @objc private func changeFolderClicked() {
+        isChoosingFolder = true
+        NSApp.activate(ignoringOtherApps: true)
+
+        let openPanel = NSOpenPanel()
+        openPanel.message = L10n.chooseFolderPrompt
+        openPanel.prompt = L10n.chooseFolderAction
+        openPanel.canChooseFiles = false
+        openPanel.canChooseDirectories = true
+        openPanel.canCreateDirectories = true
+        openPanel.allowsMultipleSelection = false
+        openPanel.directoryURL = AppSettings.shared.screenshotSaveFolderURL
+
+        let response = openPanel.runModal()
+        isChoosingFolder = false
+
+        if response == .OK, let url = openPanel.url {
+            AppSettings.shared.screenshotSaveFolderPath = url.path
+            updateSelectionBarUI()
+        }
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func saveSelectedClicked() {
+        let orderedIDs = displayedItems
+            .filter { $0.kind == .image && selectedForSaveIDs.contains($0.id) }
+            .map { $0.id }
+        guard !orderedIDs.isEmpty else { return }
+
+        let folder = AppSettings.shared.screenshotSaveFolderURL
+        let savedURLs = store.saveImages(ids: orderedIDs, to: folder)
+
+        isSelectionMode = false
+        selectedForSaveIDs.removeAll()
+        reloadData(selectFirst: false)
+
+        if savedURLs.isEmpty {
+            showToast(message: L10n.saveFailedToast, isError: true)
+        } else if savedURLs.count == 1, let single = savedURLs.first {
+            showToast(message: L10n.savedSingleToast(single.lastPathComponent), revealURL: single)
+        } else {
+            showToast(message: L10n.savedMultipleToast(savedURLs.count), revealURL: folder)
+        }
+    }
+
+    @objc private func toastClicked() {
+        guard let url = lastSavedRevealURL else { return }
+        var isDir: ObjCBool = false
+        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) {
+            if isDir.boolValue {
+                NSWorkspace.shared.open(url)
+            } else {
+                NSWorkspace.shared.activateFileViewerSelecting([url])
+            }
+        }
     }
 
     @objc private func clearClicked() {
@@ -537,7 +818,7 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
     // MARK: - NSWindowDelegate
 
     func windowDidResignKey(_ notification: Notification) {
-        if panel.isVisible {
+        if panel.isVisible && !isChoosingFolder {
             hide()
         }
     }
@@ -558,12 +839,22 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
             return true
         }
         if commandSelector == #selector(NSResponder.insertNewline(_:)) {
-            let row = tableView.selectedRow >= 0 ? tableView.selectedRow : 0
-            pasteItem(at: row)
+            if isSelectionMode {
+                saveSelectedClicked()
+            } else {
+                let row = tableView.selectedRow >= 0 ? tableView.selectedRow : 0
+                pasteItem(at: row)
+            }
             return true
         }
         if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
-            hide()
+            if isSelectionMode {
+                isSelectionMode = false
+                selectedForSaveIDs.removeAll()
+                reloadData(selectFirst: false)
+            } else {
+                hide()
+            }
             return true
         }
         return false
@@ -576,8 +867,8 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
     }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        guard row >= 0, row < displayedItems.count else { return 64 }
-        return displayedItems[row].kind == .image ? 102 : 66
+        guard row >= 0, row < displayedItems.count else { return 66 }
+        return displayedItems[row].kind == .image ? 104 : 66
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
@@ -593,8 +884,13 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
             item: item,
             index: row,
             thumbnail: thumb,
-            isSelected: row == tableView.selectedRow
+            isSelected: !isSelectionMode && row == tableView.selectedRow,
+            isSelectionMode: isSelectionMode,
+            isCheckedForSave: selectedForSaveIDs.contains(item.id)
         )
+        rowView.onSaveImage = { [weak self] id in
+            self?.saveSingleImage(id: id)
+        }
         rowView.onPinToggle = { [weak self] id in
             self?.store.togglePin(id: id)
         }

@@ -1,6 +1,6 @@
 # Clipboard for macOS
 
-Windows-style clipboard history (`Win + V`) for macOS — remember multiple screenshots and copied texts, then pick and paste instantly. Works even on older Macs (**macOS 10.15 Catalina / macOS 11 Big Sur and later**, Intel & Apple Silicon).
+Windows-style clipboard history (`Win + V`) for macOS — remember multiple screenshots and copied texts, auto-show the popup right when you take a screenshot, and save only the screenshots you want to your chosen folder. Works even on older Macs (**macOS 10.15 Catalina / macOS 11 Big Sur and later**, Intel & Apple Silicon).
 
 <p align="center">
   <img src="docs/screenshot-main.png" alt="Clipboard for macOS — Multiple Screenshots History" width="330" />
@@ -19,17 +19,18 @@ Windows-style clipboard history (`Win + V`) for macOS — remember multiple scre
 
 <br/>
 
-**Clipboard for macOS** is a lightweight, zero-dependency, open-source clipboard manager written in pure Swift and AppKit. Copy multiple texts or take multiple screenshots, press **`⌘⇧V`** (`Cmd + Shift + V`), and pick any item from the popup to paste immediately.
+**Clipboard for macOS** is a lightweight, zero-dependency, open-source clipboard manager written in pure Swift and AppKit. Take screenshots or copy texts, see the popup appear automatically on the bottom-right, paste immediately, or save only the screenshots you want to any folder.
 
 ### Features
 
+- **Auto-Popup on Screenshot**: Whenever a screenshot or image is copied to the clipboard, the bottom-right popup appears automatically without pressing a shortcut *(toggleable in Settings)*
+- **Save Only Selected Screenshots**: 1-click Save button on every screenshot row, plus **Select & Save** mode to pick multiple screenshots and export them to your chosen folder
+- **First-Run Setup Guide**: Guides you on first launch to switch macOS's default screenshot target (`⌘⇧3` / `⌘⇧4`) to Clipboard with a single click (and restore anytime)
 - **Screenshots & Text History**: Automatically stores multiple copied texts and screenshots with thumbnail previews
-- **Older macOS Compatible**: Runs on **macOS 10.15+ (Intel)** and **macOS 11.0+ (Apple Silicon)** via a single Universal Binary (~480 KB, zero external dependencies)
+- **Older macOS Compatible**: Runs on **macOS 10.15+ (Intel)** and **macOS 11.0+ (Apple Silicon)** via a single Universal Binary (~500 KB, zero external dependencies)
 - **Instant Auto-Paste**: Click any item, press `Enter`, or press `⌘1`–`⌘9` to paste directly into your active app
-- **Customizable Shortcut**: Defaults to **`⌘⇧V`** (`Cmd + Shift + V`), freely changeable in Settings
-- **Flexible Popup Position**: Defaults to bottom-right corner *(configurable to near cursor or screen center)*
-- **Bilingual UI**: Switch between **English / 한국어** directly in Settings
-- **Search, Pin & Delete**: Instant search, pin favorites (`⌘P`), and delete items (`⌘⌫`)
+- **Customizable Shortcut & Position**: Defaults to **`⌘⇧V`** (`Cmd + Shift + V`) and bottom-right corner; both customizable in Settings
+- **Bilingual UI**: Switch between **English / 한국어** directly in Settings or the Setup Guide
 - **Local & Private**: Stored locally on your Mac only; automatically ignores concealed/transient password manager entries
 
 ### Installation
@@ -51,14 +52,12 @@ cd clipboard-for-macos
 ./scripts/build.sh --install
 ```
 
-### Recommended First-Time Setup
+### First-Run Setup (Guided Automatically In-App)
 
-1. **Enable Auto-Paste (One-Time Permission)**
-   - Open **System Preferences / Settings → Privacy & Security → Accessibility** and enable `Clipboard for macOS`.
-   - *(Without this permission, selecting an item still copies it to the clipboard so you can press `⌘V` manually.)*
-2. **Capture Multiple Screenshots Directly to Clipboard**
-   - **One-off**: Press `Control + Cmd + Shift + 4` to capture a selection straight to clipboard
-   - **Always (Recommended)**: Press `Cmd + Shift + 5` → **Options** → set Save to **Clipboard**
+On first launch, **Clipboard for macOS** opens a quick Setup Guide for:
+1. **macOS Screenshot Target → Clipboard**: By default macOS saves `⌘⇧3` / `⌘⇧4` screenshots only as Desktop files. Click **Set to Clipboard** inside the app (or manually press `⌘⇧5` → Options → Clipboard).
+2. **Screenshot Save Folder**: Pick the folder where selected screenshots will be saved (defaults to `~/Desktop`).
+3. **Auto-Paste Permission**: Enable `Clipboard for macOS` in **System Settings → Privacy & Security → Accessibility** for instant pasting.
 
 ### Keyboard Shortcuts
 
@@ -78,19 +77,20 @@ cd clipboard-for-macos
 
 <br/>
 
-**Clipboard for macOS**는 Windows의 클립보드 기록(`Win + V`)처럼 **여러 장의 스크린샷과 복사한 텍스트를 기억해 두고, 단축키(`⌘⇧V`)로 골라 바로 붙여넣기**할 수 있는 오픈소스 macOS 앱입니다.
+**Clipboard for macOS**는 Windows의 클립보드 기록(`Win + V`)처럼 **여러 장의 스크린샷과 복사한 텍스트를 기억해 두고, 스샷을 찍자마자 우측 팝업으로 바로 확인해 붙여넣거나 원하는 스샷만 지정 폴더에 저장**할 수 있는 오픈소스 macOS 앱입니다.
 
 외부 라이브러리 없이 순수 Swift + AppKit으로 제작되어, 최신 앱들이 지원하지 않는 **구형 macOS(macOS 10.15 Catalina / macOS 11 Big Sur)**부터 최신 macOS까지 가볍고 빠르게 동작합니다.
 
 ### 주요 기능
 
+- **스크린샷 복사 시 자동 팝업**: 스크린샷이나 이미지를 복사하면 단축키를 누르지 않아도 우측 하단 팝업이 자동으로 표시됩니다 *(설정에서 ON/OFF 가능)*
+- **원하는 스샷만 지정 폴더에 저장**: 각 이미지의 1클릭 저장 버튼과 상단 **선택 저장** 모드로 원하는 스샷만 체크해서 직접 지정한 폴더에 한 번에 저장
+- **초기 실행 필수 설정 안내**: 처음 실행 시 macOS 기본 스크린샷(`⌘⇧3`, `⌘⇧4`)을 클립보드 저장으로 바꾸는 원클릭 안내 창 자동 표시 *(언제든 파일 저장으로 복원 가능)*
 - **다중 스샷 & 텍스트 클립보드 기록**: 여러 번 캡처한 스크린샷(썸네일 미리보기 지원)과 복사한 텍스트를 순서대로 자동 저장
-- **구형 macOS 완벽 호환**: `macOS 10.15+` (Intel) / `macOS 11.0+` (Apple Silicon) 유니버설 바이너리 (약 480 KB, 외부 의존성 0개)
+- **구형 macOS 완벽 호환**: `macOS 10.15+` (Intel) / `macOS 11.0+` (Apple Silicon) 유니버설 바이너리 (약 500 KB, 외부 의존성 0개)
 - **선택 즉시 바로 붙여넣기**: 항목 클릭, `Enter`, 또는 `⌘1~9`로 현재 작업 중인 앱에 즉시 붙여넣기
-- **사용자 지정 단축키**: 기본값 **`⌘⇧V` (`Cmd + Shift + V`)**, 설정 창에서 충돌 없는 원하는 단축키로 직접 변경 가능
-- **팝업 위치 선택**: 기본 화면 우측 하단 *(설정에서 마우스 커서 근처 / 화면 중앙으로 변경 가능)*
-- **한/영 언어 토글**: 앱 설정에서 **한국어 / English** 즉시 전환 가능
-- **검색 · 상단 고정(Pin) · 삭제**: 실시간 필터 검색, 자주 쓰는 항목 고정(`⌘P`), 개별 삭제(`⌘⌫`)
+- **사용자 지정 단축키 & 위치**: 기본 **`⌘⇧V` (`Cmd + Shift + V`)**, 우측 하단 *(설정에서 단축키·팝업 위치 변경 가능)*
+- **한/영 언어 토글**: 앱 설정 및 초기 안내 창에서 **한국어 / English** 즉시 전환 가능
 - **로컬 전용 & 개인정보 보호**: 모든 기록은 내 맥에만 저장되며, 비밀번호 관리자의 민감 복사 항목(`Concealed`/`Transient`)은 자동 제외
 
 ### 설치 방법
@@ -112,14 +112,12 @@ cd clipboard-for-macos
 ./scripts/build.sh --install
 ```
 
-### 처음 사용 시 권장 설정 2가지
+### 첫 실행 시 자동 안내되는 설정 3가지
 
-1. **자동 붙여넣기 권한 허용 (1회)**
-   - **시스템 환경설정 → 보안 및 개인 정보 보호 → 개인 정보 보호 → 손쉬운 사용**에서 `Clipboard for macOS` 체크
-   - *(권한을 켜지 않아도 클립보드 복사는 동작하며, 수동으로 `⌘V` 하면 됩니다)*
-2. **스크린샷 여러 장을 클립보드에 바로 저장하는 팁**
-   - **단발성**: `Control + Cmd + Shift + 4`로 영역 캡처
-   - **기본값 변경 (추천)**: `Cmd + Shift + 5` → **옵션** → 저장 위치를 **클립보드**로 선택
+앱을 처음 실행하면 초기 설정 안내 창이 자동으로 열립니다:
+1. **macOS 기본 스크린샷 → 클립보드 변경**: macOS 기본값(`⌘⇧3`, `⌘⇧4`)은 파일로만 저장됩니다. 앱 내 **클립보드로 변경** 버튼 한 번으로 바로 적용할 수 있습니다 *(수동: `⌘⇧5` → 옵션 → 클립보드)*.
+2. **스샷 저장 폴더 지정**: 팝업에서 원하는 스샷만 골라 저장할 폴더를 직접 지정합니다 *(기본값: `~/Desktop`)*.
+3. **자동 붙여넣기 권한 허용**: **시스템 환경설정 → 손쉬운 사용**에서 `Clipboard for macOS`를 체크하면 선택 즉시 붙여넣기됩니다.
 
 ### 단축키 요약
 

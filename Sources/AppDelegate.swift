@@ -3,6 +3,7 @@ import Cocoa
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var openMenuItem: NSMenuItem?
+    private var onboardingMenuItem: NSMenuItem?
     private var prefsMenuItem: NSMenuItem?
     private var clearUnpinnedMenuItem: NSMenuItem?
     private var clearAllMenuItem: NSMenuItem?
@@ -14,11 +15,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hotKeyManager = HotKeyManager()
     private lazy var popupController = ClipboardPopupController(store: store)
     private lazy var preferencesController = PreferencesWindowController()
+    private lazy var onboardingController = OnboardingWindowController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupEditMenu()
         setupStatusItem()
-        setupPopupAndPreferences()
+        setupControllers()
         setupHotKey()
         store.startMonitoring()
 
@@ -28,6 +30,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: AppSettings.didChangeNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleImageCaptured),
+            name: ClipboardStore.didCaptureImageNotification,
+            object: nil
+        )
+
+        // Show first-run setup guide explaining macOS screenshot clipboard setting
+        if !AppSettings.shared.hasCompletedOnboarding {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                self?.onboardingController.showOnboarding()
+            }
+        }
     }
 
     private func setupEditMenu() {
@@ -67,6 +82,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
+        let guideItem = NSMenuItem(title: "", action: #selector(openOnboarding), keyEquivalent: "")
+        guideItem.target = self
+        menu.addItem(guideItem)
+        self.onboardingMenuItem = guideItem
+
         let prefsItem = NSMenuItem(title: "", action: #selector(openPreferences), keyEquivalent: ",")
         prefsItem.target = self
         menu.addItem(prefsItem)
@@ -105,7 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateMenuLabels()
     }
 
-    private func setupPopupAndPreferences() {
+    private func setupControllers() {
         popupController.onOpenSettings = { [weak self] in
             self?.openPreferences()
         }
@@ -122,6 +142,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.hotKeyManager.register(AppSettings.shared.hotKey)
             }
         }
+
+        preferencesController.onOpenSetupGuide = { [weak self] in
+            self?.openOnboarding()
+        }
     }
 
     private func setupHotKey() {
@@ -134,6 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateMenuLabels() {
         statusItem.button?.toolTip = L10n.appTooltip
         openMenuItem?.title = L10n.openClipboard(AppSettings.shared.hotKey.displayString)
+        onboardingMenuItem?.title = L10n.onboardingMenu
         prefsMenuItem?.title = L10n.settingsMenu
         clearUnpinnedMenuItem?.title = L10n.clearUnpinnedMenu
         clearAllMenuItem?.title = L10n.clearAllMenu
@@ -147,8 +172,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateMenuLabels()
     }
 
+    @objc private func handleImageCaptured() {
+        guard AppSettings.shared.autoShowOnImage else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.popupController.show(focusSearch: false)
+        }
+    }
+
     @objc private func togglePopup() {
         popupController.toggle()
+    }
+
+    @objc private func openOnboarding() {
+        onboardingController.showOnboarding()
     }
 
     @objc private func openPreferences() {

@@ -48,11 +48,13 @@ SOURCES=(
   "$ROOT_DIR/Sources/Services/HotKeyManager.swift"
   "$ROOT_DIR/Sources/Services/PasteService.swift"
   "$ROOT_DIR/Sources/Services/LoginItemService.swift"
+  "$ROOT_DIR/Sources/Services/SystemScreenshotService.swift"
   "$ROOT_DIR/Sources/UI/IconFactory.swift"
   "$ROOT_DIR/Sources/UI/ClipboardRowView.swift"
   "$ROOT_DIR/Sources/UI/ClipboardPopupController.swift"
   "$ROOT_DIR/Sources/UI/ShortcutRecorderView.swift"
   "$ROOT_DIR/Sources/UI/PreferencesWindowController.swift"
+  "$ROOT_DIR/Sources/UI/OnboardingWindowController.swift"
   "$ROOT_DIR/Sources/AppDelegate.swift"
   "$ROOT_DIR/Sources/main.swift"
 )

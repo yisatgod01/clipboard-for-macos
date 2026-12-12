@@ -79,11 +79,20 @@ final class AppSettings {
         static let hotKeyModifiers = "hotKeyModifiers"
         static let popupPosition = "popupPosition"
         static let autoPaste = "autoPaste"
+        static let autoShowOnImage = "autoShowOnImage"
         static let maxItems = "maxItems"
         static let language = "language"
+        static let screenshotSaveFolderPath = "screenshotSaveFolderPath"
+        static let hasCompletedOnboarding = "hasCompletedOnboarding"
     }
 
     private let defaults = UserDefaults.standard
+
+    static var defaultSaveFolderPath: String {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Desktop", isDirectory: true)
+            .path
+    }
 
     private init() {
         defaults.register(defaults: [
@@ -91,8 +100,11 @@ final class AppSettings {
             Keys.hotKeyModifiers: Int(HotKeyConfig.defaultShortcut.carbonModifiers),
             Keys.popupPosition: PopupPosition.bottomRight.rawValue,
             Keys.autoPaste: true,
+            Keys.autoShowOnImage: true,
             Keys.maxItems: 50,
-            Keys.language: AppLanguage.systemDefault.rawValue
+            Keys.language: AppLanguage.systemDefault.rawValue,
+            Keys.screenshotSaveFolderPath: AppSettings.defaultSaveFolderPath,
+            Keys.hasCompletedOnboarding: false
         ])
     }
 
@@ -131,6 +143,14 @@ final class AppSettings {
         }
     }
 
+    var autoShowOnImage: Bool {
+        get { defaults.bool(forKey: Keys.autoShowOnImage) }
+        set {
+            defaults.set(newValue, forKey: Keys.autoShowOnImage)
+            notifyChanged()
+        }
+    }
+
     var maxItems: Int {
         get {
             let value = defaults.integer(forKey: Keys.maxItems)
@@ -151,6 +171,30 @@ final class AppSettings {
             defaults.set(newValue.rawValue, forKey: Keys.language)
             notifyChanged()
         }
+    }
+
+    var screenshotSaveFolderPath: String {
+        get {
+            let path = defaults.string(forKey: Keys.screenshotSaveFolderPath) ?? AppSettings.defaultSaveFolderPath
+            return path.isEmpty ? AppSettings.defaultSaveFolderPath : path
+        }
+        set {
+            defaults.set(newValue, forKey: Keys.screenshotSaveFolderPath)
+            notifyChanged()
+        }
+    }
+
+    var screenshotSaveFolderURL: URL {
+        URL(fileURLWithPath: screenshotSaveFolderPath, isDirectory: true)
+    }
+
+    var screenshotSaveFolderDisplayName: String {
+        (screenshotSaveFolderPath as NSString).abbreviatingWithTildeInPath
+    }
+
+    var hasCompletedOnboarding: Bool {
+        get { defaults.bool(forKey: Keys.hasCompletedOnboarding) }
+        set { defaults.set(newValue, forKey: Keys.hasCompletedOnboarding) }
     }
 
     private func notifyChanged() {

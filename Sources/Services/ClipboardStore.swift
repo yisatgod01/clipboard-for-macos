@@ -3,6 +3,7 @@ import CommonCrypto
 
 final class ClipboardStore {
     static let didChangeNotification = Notification.Name("ClipboardForMacOS.ClipboardStoreDidChange")
+    static let didCaptureImageNotification = Notification.Name("ClipboardForMacOS.DidCaptureImage")
 
     private(set) var items: [ClipboardItem] = []
 
@@ -141,6 +142,7 @@ final class ClipboardStore {
             sortAndTrim()
             saveToDisk()
             notifyChanged()
+            notifyImageCaptured()
             return
         }
 
@@ -184,6 +186,52 @@ final class ClipboardStore {
         sortAndTrim()
         saveToDisk()
         notifyChanged()
+        notifyImageCaptured()
+    }
+
+    private func notifyImageCaptured() {
+        NotificationCenter.default.post(name: ClipboardStore.didCaptureImageNotification, object: self)
+    }
+
+    func saveImage(id: UUID, to folderURL: URL) -> URL? {
+        guard let item = items.first(where: { $0.id == id && $0.kind == .image }),
+              let fileName = item.imageFileName else {
+            return nil
+        }
+
+        let sourceURL = imagesDir.appendingPathComponent(fileName)
+        guard FileManager.default.fileExists(atPath: sourceURL.path) else {
+            return nil
+        }
+
+        do {
+            try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
+            let baseName = "Screenshot_\(formatter.string(from: item.createdAt))"
+
+            var destinationURL = folderURL.appendingPathComponent("\(baseName).png")
+            var suffix = 2
+            while FileManager.default.fileExists(atPath: destinationURL.path) {
+                destinationURL = folderURL.appendingPathComponent("\(baseName)-\(suffix).png")
+                suffix += 1
+            }
+
+            try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+            return destinationURL
+        } catch {
+            return nil
+        }
+    }
+
+    func saveImages(ids: [UUID], to folderURL: URL) -> [URL] {
+        var saved: [URL] = []
+        for id in ids {
+            if let url = saveImage(id: id, to: folderURL) {
+                saved.append(url)
+            }
+        }
+        return saved
     }
 
     func writeToPasteboard(_ item: ClipboardItem) {

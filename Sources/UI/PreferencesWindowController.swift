@@ -5,9 +5,16 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     private let shortcutRecorder = ShortcutRecorderView()
     private let positionPopup = NSPopUpButton()
     private let maxItemsPopup = NSPopUpButton()
+    private let saveFolderPathLabel = NSTextField(labelWithString: "")
+    private let chooseFolderButton = NSButton(title: "", target: nil, action: nil)
+    private let openFolderButton = NSButton(title: "", target: nil, action: nil)
+    private let autoShowImageCheckbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let autoPasteCheckbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let launchAtLoginCheckbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let accessibilityStatusLabel = NSTextField(labelWithString: "")
+    private let macOSScreenshotStatusLabel = NSTextField(labelWithString: "")
+    private let toggleScreenshotTargetButton = NSButton(title: "", target: nil, action: nil)
+    private let openGuideButton = NSButton(title: "", target: nil, action: nil)
 
     private let languageRowLabel = NSTextField(labelWithString: "")
     private let shortcutRowLabel = NSTextField(labelWithString: "")
@@ -15,18 +22,19 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     private let shortcutHint = NSTextField(labelWithString: "")
     private let positionRowLabel = NSTextField(labelWithString: "")
     private let maxRowLabel = NSTextField(labelWithString: "")
+    private let saveFolderRowLabel = NSTextField(labelWithString: "")
     private let openAccessButton = NSButton(title: "", target: nil, action: nil)
     private let refreshButton = NSButton(title: "", target: nil, action: nil)
-    private let tipLabel = NSTextField(wrappingLabelWithString: "")
 
     var onHotKeyChanged: ((HotKeyConfig) -> Void)?
     var onRecordingStateChanged: ((Bool) -> Void)?
+    var onOpenSetupGuide: (() -> Void)?
 
     private let maxItemChoices = [30, 50, 100, 200]
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 470, height: 410),
+            contentRect: NSRect(x: 0, y: 0, width: 495, height: 470),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -50,12 +58,12 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 14
+        stack.spacing = 12
         stack.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(stack)
 
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 20),
+            stack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 18),
             stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 22),
             stack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -22)
         ])
@@ -115,6 +123,29 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         maxRow.addArrangedSubview(maxItemsPopup)
         stack.addArrangedSubview(maxRow)
 
+        // 4. Screenshot Save Folder row
+        let folderRow = makeLabeledRow(label: saveFolderRowLabel)
+        saveFolderPathLabel.font = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular)
+        saveFolderPathLabel.textColor = .secondaryLabelColor
+        saveFolderPathLabel.lineBreakMode = .byTruncatingMiddle
+        saveFolderPathLabel.translatesAutoresizingMaskIntoConstraints = false
+        saveFolderPathLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 180).isActive = true
+
+        chooseFolderButton.target = self
+        chooseFolderButton.action = #selector(chooseFolderClicked)
+        chooseFolderButton.bezelStyle = .rounded
+        chooseFolderButton.controlSize = .small
+
+        openFolderButton.target = self
+        openFolderButton.action = #selector(openFolderClicked)
+        openFolderButton.bezelStyle = .rounded
+        openFolderButton.controlSize = .small
+
+        folderRow.addArrangedSubview(saveFolderPathLabel)
+        folderRow.addArrangedSubview(chooseFolderButton)
+        folderRow.addArrangedSubview(openFolderButton)
+        stack.addArrangedSubview(folderRow)
+
         // Divider
         let divider1 = NSBox()
         divider1.boxType = .separator
@@ -122,7 +153,11 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         stack.addArrangedSubview(divider1)
         divider1.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
 
-        // 4. Auto-paste + Accessibility status
+        // 5. Auto-show on image + Auto-paste + Login
+        autoShowImageCheckbox.target = self
+        autoShowImageCheckbox.action = #selector(autoShowImageChanged)
+        stack.addArrangedSubview(autoShowImageCheckbox)
+
         autoPasteCheckbox.target = self
         autoPasteCheckbox.action = #selector(autoPasteChanged)
         stack.addArrangedSubview(autoPasteCheckbox)
@@ -130,7 +165,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         let accessRow = NSStackView()
         accessRow.orientation = .horizontal
         accessRow.alignment = .centerY
-        accessRow.spacing = 10
+        accessRow.spacing = 8
 
         accessibilityStatusLabel.font = NSFont.systemFont(ofSize: 11.5)
         openAccessButton.target = self
@@ -139,7 +174,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         openAccessButton.controlSize = .small
 
         refreshButton.target = self
-        refreshButton.action = #selector(refreshAccessibilityClicked)
+        refreshButton.action = #selector(refreshStatusClicked)
         refreshButton.bezelStyle = .rounded
         refreshButton.controlSize = .small
 
@@ -148,7 +183,6 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         accessRow.addArrangedSubview(refreshButton)
         stack.addArrangedSubview(accessRow)
 
-        // 5. Launch at login
         launchAtLoginCheckbox.target = self
         launchAtLoginCheckbox.action = #selector(launchAtLoginChanged)
         stack.addArrangedSubview(launchAtLoginCheckbox)
@@ -160,11 +194,27 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         stack.addArrangedSubview(divider2)
         divider2.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
 
-        // 6. Screenshot tip box
-        tipLabel.font = NSFont.systemFont(ofSize: 11.5)
-        tipLabel.textColor = .secondaryLabelColor
-        tipLabel.preferredMaxLayoutWidth = 426
-        stack.addArrangedSubview(tipLabel)
+        // 6. macOS Screenshot target status + Setup Guide button
+        let sysScreenshotRow = NSStackView()
+        sysScreenshotRow.orientation = .horizontal
+        sysScreenshotRow.alignment = .centerY
+        sysScreenshotRow.spacing = 8
+
+        macOSScreenshotStatusLabel.font = NSFont.systemFont(ofSize: 11.5, weight: .medium)
+        toggleScreenshotTargetButton.target = self
+        toggleScreenshotTargetButton.action = #selector(toggleScreenshotTargetClicked)
+        toggleScreenshotTargetButton.bezelStyle = .rounded
+        toggleScreenshotTargetButton.controlSize = .small
+
+        openGuideButton.target = self
+        openGuideButton.action = #selector(openGuideClicked)
+        openGuideButton.bezelStyle = .rounded
+        openGuideButton.controlSize = .small
+
+        sysScreenshotRow.addArrangedSubview(macOSScreenshotStatusLabel)
+        sysScreenshotRow.addArrangedSubview(toggleScreenshotTargetButton)
+        stack.addArrangedSubview(sysScreenshotRow)
+        stack.addArrangedSubview(openGuideButton)
     }
 
     private func makeLabeledRow(label: NSTextField) -> NSStackView {
@@ -196,11 +246,16 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         shortcutHint.stringValue = L10n.shortcutHint
         positionRowLabel.stringValue = L10n.positionLabel
         maxRowLabel.stringValue = L10n.maxItemsLabel
+        saveFolderRowLabel.stringValue = L10n.saveFolderLabel
+        saveFolderPathLabel.stringValue = AppSettings.shared.screenshotSaveFolderDisplayName
+        chooseFolderButton.title = L10n.chooseFolderButton
+        openFolderButton.title = L10n.openFolderButton
+        autoShowImageCheckbox.title = L10n.autoShowImageCheckbox
         autoPasteCheckbox.title = L10n.autoPasteCheckbox
         launchAtLoginCheckbox.title = L10n.launchAtLoginCheckbox
         openAccessButton.title = L10n.openAccessButton
         refreshButton.title = L10n.refreshButton
-        tipLabel.stringValue = L10n.screenshotTip
+        openGuideButton.title = L10n.openSetupGuideButton
 
         if let langIdx = AppLanguage.allCases.firstIndex(of: AppSettings.shared.language) {
             languageControl.selectedSegment = langIdx
@@ -223,15 +278,16 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         if let maxIdx = maxItemChoices.firstIndex(of: AppSettings.shared.maxItems) {
             maxItemsPopup.selectItem(at: maxIdx)
         } else {
-            maxItemsPopup.selectItem(at: 1) // 50
+            maxItemsPopup.selectItem(at: 1)
         }
 
+        autoShowImageCheckbox.state = AppSettings.shared.autoShowOnImage ? .on : .off
         autoPasteCheckbox.state = AppSettings.shared.autoPaste ? .on : .off
         launchAtLoginCheckbox.state = LoginItemService.isEnabled ? .on : .off
-        refreshAccessibilityStatus()
+        refreshStatuses()
     }
 
-    private func refreshAccessibilityStatus() {
+    private func refreshStatuses() {
         let trusted = PasteService.isAccessibilityTrusted(prompt: false)
         if trusted {
             accessibilityStatusLabel.stringValue = L10n.accessGranted
@@ -239,6 +295,17 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         } else {
             accessibilityStatusLabel.stringValue = L10n.accessNeeded
             accessibilityStatusLabel.textColor = .systemOrange
+        }
+
+        let isClipboard = SystemScreenshotService.isSavingToClipboard()
+        if isClipboard {
+            macOSScreenshotStatusLabel.stringValue = L10n.macOSScreenshotStatusClipboard
+            macOSScreenshotStatusLabel.textColor = .systemGreen
+            toggleScreenshotTargetButton.title = L10n.restoreToFileButton
+        } else {
+            macOSScreenshotStatusLabel.stringValue = L10n.macOSScreenshotStatusFile
+            macOSScreenshotStatusLabel.textColor = .systemOrange
+            toggleScreenshotTargetButton.title = L10n.switchToClipboardButton
         }
     }
 
@@ -276,13 +343,39 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
+    @objc private func chooseFolderClicked() {
+        let panel = NSOpenPanel()
+        panel.message = L10n.chooseFolderPrompt
+        panel.prompt = L10n.chooseFolderAction
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = AppSettings.shared.screenshotSaveFolderURL
+
+        if panel.runModal() == .OK, let url = panel.url {
+            AppSettings.shared.screenshotSaveFolderPath = url.path
+            syncFromSettings()
+        }
+    }
+
+    @objc private func openFolderClicked() {
+        let url = AppSettings.shared.screenshotSaveFolderURL
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(url)
+    }
+
+    @objc private func autoShowImageChanged() {
+        AppSettings.shared.autoShowOnImage = (autoShowImageCheckbox.state == .on)
+    }
+
     @objc private func autoPasteChanged() {
         let enabled = autoPasteCheckbox.state == .on
         AppSettings.shared.autoPaste = enabled
         if enabled && !PasteService.isAccessibilityTrusted(prompt: false) {
             _ = PasteService.isAccessibilityTrusted(prompt: true)
         }
-        refreshAccessibilityStatus()
+        refreshStatuses()
     }
 
     @objc private func launchAtLoginChanged() {
@@ -294,7 +387,17 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         PasteService.openAccessibilitySettings()
     }
 
-    @objc private func refreshAccessibilityClicked() {
-        refreshAccessibilityStatus()
+    @objc private func refreshStatusClicked() {
+        refreshStatuses()
+    }
+
+    @objc private func toggleScreenshotTargetClicked() {
+        let currentlyClipboard = SystemScreenshotService.isSavingToClipboard()
+        SystemScreenshotService.setSaveToClipboard(!currentlyClipboard)
+        refreshStatuses()
+    }
+
+    @objc private func openGuideClicked() {
+        onOpenSetupGuide?()
     }
 }

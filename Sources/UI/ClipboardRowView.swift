@@ -12,18 +12,23 @@ final class ClipboardRowView: NSView {
     private let titleLabel = NSTextField(wrappingLabelWithString: "")
     private let metaLabel = NSTextField(labelWithString: "")
     private let thumbnailView = PassthroughImageView()
+    private let saveButton = NSButton()
     private let pinButton = NSButton()
     private let deleteButton = NSButton()
 
     private var itemID: UUID?
+    private var itemKind: ClipboardItemKind = .text
     private var isPinnedItem = false
     private var isSelectedRow = false
     private var isHovered = false
+    private var isSelectionMode = false
+    private var isCheckedForSave = false
     private var trackingAreaRef: NSTrackingArea?
 
     private var textConstraints: [NSLayoutConstraint] = []
     private var imageConstraints: [NSLayoutConstraint] = []
 
+    var onSaveImage: ((UUID) -> Void)?
     var onPinToggle: ((UUID) -> Void)?
     var onDelete: ((UUID) -> Void)?
 
@@ -102,8 +107,10 @@ final class ClipboardRowView: NSView {
         thumbnailView.translatesAutoresizingMaskIntoConstraints = false
         cardView.addSubview(thumbnailView)
 
-        configureActionButton(pinButton, symbol: "pin", fallback: "📌", tooltip: "고정 / 해제 (⌘P)", action: #selector(pinClicked))
-        configureActionButton(deleteButton, symbol: "trash", fallback: "✕", tooltip: "삭제 (⌘⌫)", action: #selector(deleteClicked))
+        configureActionButton(saveButton, symbol: "square.and.arrow.down", fallback: "↓", tooltip: L10n.saveTooltip, action: #selector(saveClicked))
+        configureActionButton(pinButton, symbol: "pin", fallback: "📌", tooltip: L10n.pinTooltip, action: #selector(pinClicked))
+        configureActionButton(deleteButton, symbol: "trash", fallback: "✕", tooltip: L10n.deleteTooltip, action: #selector(deleteClicked))
+        cardView.addSubview(saveButton)
         cardView.addSubview(pinButton)
         cardView.addSubview(deleteButton)
 
@@ -126,7 +133,12 @@ final class ClipboardRowView: NSView {
             pinButton.trailingAnchor.constraint(equalTo: deleteButton.leadingAnchor, constant: -2),
             pinButton.topAnchor.constraint(equalTo: cardView.topAnchor, constant: 6),
             pinButton.widthAnchor.constraint(equalToConstant: 22),
-            pinButton.heightAnchor.constraint(equalToConstant: 22)
+            pinButton.heightAnchor.constraint(equalToConstant: 22),
+
+            saveButton.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -6),
+            saveButton.bottomAnchor.constraint(equalTo: cardView.bottomAnchor, constant: -7),
+            saveButton.widthAnchor.constraint(equalToConstant: 24),
+            saveButton.heightAnchor.constraint(equalToConstant: 24)
         ])
 
         textConstraints = [
@@ -150,7 +162,7 @@ final class ClipboardRowView: NSView {
             titleLabel.topAnchor.constraint(equalTo: cardView.topAnchor, constant: 12),
 
             metaLabel.leadingAnchor.constraint(equalTo: thumbnailView.trailingAnchor, constant: 10),
-            metaLabel.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -10),
+            metaLabel.trailingAnchor.constraint(equalTo: saveButton.leadingAnchor, constant: -6),
             metaLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 6)
         ]
     }
@@ -181,22 +193,28 @@ final class ClipboardRowView: NSView {
         item: ClipboardItem,
         index: Int,
         thumbnail: NSImage?,
-        isSelected: Bool
+        isSelected: Bool,
+        isSelectionMode: Bool,
+        isCheckedForSave: Bool
     ) {
         self.itemID = item.id
+        self.itemKind = item.kind
         self.isPinnedItem = item.isPinned
         self.isSelectedRow = isSelected
+        self.isSelectionMode = isSelectionMode
+        self.isCheckedForSave = isCheckedForSave
 
-        if index < 9 {
-            indexBadgeLabel.stringValue = "\(index + 1)"
-            indexBadgeLabel.isHidden = false
+        if isSelectionMode && item.kind == .image {
+            indexBadgeLabel.stringValue = isCheckedForSave ? "✓" : ""
+            indexBadgeLabel.layer?.cornerRadius = 9
         } else {
-            indexBadgeLabel.stringValue = "·"
-            indexBadgeLabel.isHidden = false
+            indexBadgeLabel.stringValue = index < 9 ? "\(index + 1)" : "·"
+            indexBadgeLabel.layer?.cornerRadius = 4
         }
 
         let pinPrefix = item.isPinned ? L10n.pinnedPrefix : ""
         metaLabel.stringValue = "\(pinPrefix)\(item.relativeTimeString)"
+        saveButton.toolTip = L10n.saveTooltip
         pinButton.toolTip = L10n.pinTooltip
         deleteButton.toolTip = L10n.deleteTooltip
 
@@ -206,6 +224,7 @@ final class ClipboardRowView: NSView {
         } else {
             pinButton.title = item.isPinned ? "★" : "☆"
         }
+        saveButton.contentTintColor = .controlAccentColor
         pinButton.contentTintColor = item.isPinned ? .controlAccentColor : .secondaryLabelColor
         deleteButton.contentTintColor = .secondaryLabelColor
 
@@ -236,8 +255,47 @@ final class ClipboardRowView: NSView {
     }
 
     private func updateAppearance() {
-        let showActions = isHovered || isSelectedRow || isPinnedItem
-        pinButton.isHidden = !showActions
+        if isSelectionMode {
+            saveButton.isHidden = true
+            pinButton.isHidden = true
+            deleteButton.isHidden = true
+
+            if itemKind == .image {
+                cardView.alphaValue = 1.0
+                if isCheckedForSave {
+                    indexBadgeLabel.textColor = .white
+                    indexBadgeLabel.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
+                    indexBadgeLabel.layer?.borderWidth = 0
+                    cardView.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.22).cgColor
+                    cardView.layer?.borderWidth = 1.5
+                    cardView.layer?.borderColor = NSColor.controlAccentColor.cgColor
+                } else {
+                    indexBadgeLabel.textColor = .secondaryLabelColor
+                    indexBadgeLabel.layer?.backgroundColor = NSColor.clear.cgColor
+                    indexBadgeLabel.layer?.borderWidth = 1.2
+                    indexBadgeLabel.layer?.borderColor = NSColor.secondaryLabelColor.cgColor
+                    cardView.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(isHovered ? 0.08 : 0.03).cgColor
+                    cardView.layer?.borderWidth = 0
+                }
+            } else {
+                cardView.alphaValue = 0.42
+                indexBadgeLabel.textColor = .secondaryLabelColor
+                indexBadgeLabel.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.08).cgColor
+                indexBadgeLabel.layer?.borderWidth = 0
+                cardView.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.02).cgColor
+                cardView.layer?.borderWidth = 0
+            }
+            return
+        }
+
+        cardView.alphaValue = 1.0
+        indexBadgeLabel.textColor = .secondaryLabelColor
+        indexBadgeLabel.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.08).cgColor
+        indexBadgeLabel.layer?.borderWidth = 0
+
+        let showPin = isHovered || isSelectedRow || isPinnedItem
+        saveButton.isHidden = (itemKind != .image)
+        pinButton.isHidden = !showPin
         deleteButton.isHidden = !(isHovered || isSelectedRow)
 
         if isSelectedRow {
@@ -250,6 +308,12 @@ final class ClipboardRowView: NSView {
         } else {
             cardView.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.03).cgColor
             cardView.layer?.borderWidth = 0
+        }
+    }
+
+    @objc private func saveClicked() {
+        if let id = itemID {
+            onSaveImage?(id)
         }
     }
 

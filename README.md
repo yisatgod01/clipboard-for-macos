@@ -3,13 +3,21 @@
 Windows-style clipboard history (`Win + V`) for macOS — remember multiple screenshots and copied texts, auto-show the popup right when you take a screenshot, and save only the screenshots you want to your chosen folder. Works even on older Macs (**macOS 10.15 Catalina / macOS 11 Big Sur and later**, Intel & Apple Silicon).
 
 <p align="center">
-  <img src="docs/screenshot-main.png" alt="Clipboard for macOS — Multiple Screenshots History" width="330" />
+  <img src="docs/demo.gif" alt="Clipboard for macOS — Auto-Popup on Screenshot & Instant Auto-Paste Demo" width="760" />
+</p>
+<p align="center">
+  <sub>Take multiple screenshots (<code>⌘⇧4</code>) → auto-popup appears on the bottom-right → click any clip to paste instantly</sub><br/>
+  <sub>스크린샷 여러 장 캡처(<code>⌘⇧4</code>) → 우측 하단 팝업 자동 표시 → 클릭 한 번으로 즉시 붙여넣기</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-main.png" alt="Clipboard for macOS — Multiple Screenshots History & Select-to-Save UI" width="330" />
   &nbsp;&nbsp;
   <img src="docs/screenshot-permission.png" alt="Clipboard for macOS — First-run Accessibility Permission Banner" width="330" />
 </p>
 <p align="center">
-  <sub>Left: Multiple screenshots & clips ready to paste · Right: Built-in one-click Accessibility setup banner on first launch</sub><br/>
-  <sub>좌: 여러 장의 스크린샷·복사 기록 목록 · 우: 첫 실행 시 손쉬운 사용 권한 안내 배너</sub>
+  <sub>Left: Multiple screenshots with 1-click Save & Select mode · Right: Built-in first-run Accessibility banner</sub><br/>
+  <sub>좌: 여러 장의 스크린샷·1클릭 저장 & 선택 저장 UI · 우: 첫 실행 시 손쉬운 사용 권한 안내 배너</sub>
 </p>
 
 ---

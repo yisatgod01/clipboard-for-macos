@@ -45,29 +45,19 @@ struct ClipboardItem: Codable, Equatable {
                 .replacingOccurrences(of: "\r\n", with: "\n")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if raw.isEmpty {
-                return "(공백 텍스트)"
+                return L10n.emptyTextPreview
             }
             return raw
         case .image:
             if let w = imageWidth, let h = imageHeight, w > 0, h > 0 {
-                return "이미지 · \(w) × \(h)"
+                return L10n.imageDimensions(w, h)
             }
-            return "스크린샷 / 이미지"
+            return L10n.screenshotPreview
         }
     }
 
     var relativeTimeString: String {
         let seconds = Int(Date().timeIntervalSince(createdAt))
-        if seconds < 10 {
-            return "방금"
-        } else if seconds < 60 {
-            return "\(seconds)초 전"
-        } else if seconds < 3600 {
-            return "\(seconds / 60)분 전"
-        } else if seconds < 86400 {
-            return "\(seconds / 3600)시간 전"
-        } else {
-            return "\(seconds / 86400)일 전"
-        }
+        return L10n.relativeTime(seconds: seconds)
     }
 }

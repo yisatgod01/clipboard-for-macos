@@ -7,11 +7,7 @@ enum PopupPosition: String, CaseIterable {
     case center
 
     var displayName: String {
-        switch self {
-        case .bottomRight: return "우측 하단 (기본)"
-        case .cursor: return "마우스 커서 근처"
-        case .center: return "화면 중앙"
-        }
+        L10n.popupPositionName(self)
     }
 }
 
@@ -19,10 +15,10 @@ struct HotKeyConfig: Equatable {
     var keyCode: UInt32
     var carbonModifiers: UInt32
 
-    /// Default shortcut: Option + Shift + V (⌥⇧V)
+    /// Default shortcut: Command + Shift + V (⌘⇧V)
     static let defaultShortcut = HotKeyConfig(
         keyCode: UInt32(kVK_ANSI_V),
-        carbonModifiers: UInt32(optionKey | shiftKey)
+        carbonModifiers: UInt32(cmdKey | shiftKey)
     )
 
     var displayString: String {
@@ -84,6 +80,7 @@ final class AppSettings {
         static let popupPosition = "popupPosition"
         static let autoPaste = "autoPaste"
         static let maxItems = "maxItems"
+        static let language = "language"
     }
 
     private let defaults = UserDefaults.standard
@@ -94,7 +91,8 @@ final class AppSettings {
             Keys.hotKeyModifiers: Int(HotKeyConfig.defaultShortcut.carbonModifiers),
             Keys.popupPosition: PopupPosition.bottomRight.rawValue,
             Keys.autoPaste: true,
-            Keys.maxItems: 50
+            Keys.maxItems: 50,
+            Keys.language: AppLanguage.systemDefault.rawValue
         ])
     }
 
@@ -140,6 +138,17 @@ final class AppSettings {
         }
         set {
             defaults.set(max(10, min(500, newValue)), forKey: Keys.maxItems)
+            notifyChanged()
+        }
+    }
+
+    var language: AppLanguage {
+        get {
+            let raw = defaults.string(forKey: Keys.language) ?? AppLanguage.systemDefault.rawValue
+            return AppLanguage(rawValue: raw) ?? .systemDefault
+        }
+        set {
+            defaults.set(newValue.rawValue, forKey: Keys.language)
             notifyChanged()
         }
     }

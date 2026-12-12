@@ -17,6 +17,8 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
     private let footerHintLabel = NSTextField(labelWithString: "")
     private let countLabel = NSTextField(labelWithString: "")
     private let accessibilityBanner = NSView()
+    private let bannerLabel = NSTextField(labelWithString: "")
+    private let grantButton = NSButton(title: "", target: nil, action: nil)
     private var bannerHeightConstraint: NSLayoutConstraint?
 
     private var displayedItems: [ClipboardItem] = []
@@ -41,11 +43,18 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         super.init()
         configurePanel()
         buildUI()
+        applyLocalization()
 
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleStoreChanged),
             name: ClipboardStore.didChangeNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleSettingsChanged),
+            name: AppSettings.didChangeNotification,
             object: nil
         )
     }
@@ -84,15 +93,14 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         headerView.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(headerView)
 
-        searchField.placeholderString = "검색... (텍스트 / 이미지)"
         searchField.delegate = self
         searchField.focusRingType = .none
         searchField.font = NSFont.systemFont(ofSize: 13)
         searchField.translatesAutoresizingMaskIntoConstraints = false
         headerView.addSubview(searchField)
 
-        configureHeaderButton(clearButton, symbol: "trash", fallback: "비우기", tooltip: "고정되지 않은 기록 모두 지우기", action: #selector(clearClicked))
-        configureHeaderButton(settingsButton, symbol: "gearshape", fallback: "설정", tooltip: "Clipboard for macOS 설정", action: #selector(settingsClicked))
+        configureHeaderButton(clearButton, symbol: "trash", fallback: L10n.clearFallback, tooltip: L10n.clearTooltip, action: #selector(clearClicked))
+        configureHeaderButton(settingsButton, symbol: "gearshape", fallback: L10n.settingsFallback, tooltip: L10n.settingsTooltip, action: #selector(settingsClicked))
         headerView.addSubview(clearButton)
         headerView.addSubview(settingsButton)
 
@@ -102,14 +110,14 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         accessibilityBanner.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(accessibilityBanner)
 
-        let bannerLabel = NSTextField(labelWithString: "자동 붙여넣기를 위해 손쉬운 사용 권한이 필요합니다")
         bannerLabel.font = NSFont.systemFont(ofSize: 11, weight: .medium)
         bannerLabel.textColor = .labelColor
         bannerLabel.lineBreakMode = .byTruncatingTail
         bannerLabel.translatesAutoresizingMaskIntoConstraints = false
         accessibilityBanner.addSubview(bannerLabel)
 
-        let grantButton = NSButton(title: "권한 열기", target: self, action: #selector(openAccessibilityClicked))
+        grantButton.target = self
+        grantButton.action = #selector(openAccessibilityClicked)
         grantButton.bezelStyle = .rounded
         grantButton.controlSize = .small
         grantButton.font = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
@@ -158,7 +166,6 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         root.addSubview(scrollView)
 
         // Empty state label
-        emptyLabel.stringValue = "복사한 텍스트나 스크린샷이\n여기에 표시됩니다\n\n팁: ⌘⇧5 → 옵션 → 클립보드"
         emptyLabel.alignment = .center
         emptyLabel.font = NSFont.systemFont(ofSize: 12.5)
         emptyLabel.textColor = .secondaryLabelColor
@@ -175,7 +182,6 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         footerView.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(footerView)
 
-        footerHintLabel.stringValue = "클릭 / ↵ 붙여넣기 · ⌘1~9 빠른 입력 · Esc 닫기"
         footerHintLabel.font = NSFont.systemFont(ofSize: 10.5)
         footerHintLabel.textColor = .tertiaryLabelColor
         footerHintLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -244,6 +250,26 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         ])
     }
 
+    private func applyLocalization() {
+        searchField.placeholderString = L10n.searchPlaceholder
+        clearButton.toolTip = L10n.clearTooltip
+        settingsButton.toolTip = L10n.settingsTooltip
+        if clearButton.image == nil { clearButton.title = L10n.clearFallback }
+        if settingsButton.image == nil { settingsButton.title = L10n.settingsFallback }
+        bannerLabel.stringValue = L10n.accessBannerText
+        grantButton.title = L10n.openPermissionButton
+        emptyLabel.stringValue = L10n.emptyStateText
+        footerHintLabel.stringValue = L10n.footerHint
+        countLabel.stringValue = L10n.itemCount(displayedItems.count)
+    }
+
+    @objc private func handleSettingsChanged() {
+        applyLocalization()
+        if panel.isVisible {
+            reloadData(selectFirst: false)
+        }
+    }
+
     private func configureHeaderButton(
         _ button: NSButton,
         symbol: String,
@@ -282,6 +308,7 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         }
 
         searchField.stringValue = ""
+        applyLocalization()
         updateAccessibilityBanner()
         reloadData(selectFirst: true)
         positionPanel()
@@ -345,7 +372,7 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         tableView.reloadData()
 
         emptyLabel.isHidden = !displayedItems.isEmpty
-        countLabel.stringValue = "\(displayedItems.count)개"
+        countLabel.stringValue = L10n.itemCount(displayedItems.count)
 
         if !displayedItems.isEmpty {
             let targetRow: Int

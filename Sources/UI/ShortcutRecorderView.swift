@@ -109,7 +109,7 @@ final class ShortcutRecorderView: NSView {
 
     private func updateDisplay() {
         if isRecording {
-            label.stringValue = "원하는 단축키를 누르세요 (Esc 취소)"
+            label.stringValue = L10n.recordingPrompt
             label.textColor = .controlAccentColor
             layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.12).cgColor
             layer?.borderColor = NSColor.controlAccentColor.cgColor

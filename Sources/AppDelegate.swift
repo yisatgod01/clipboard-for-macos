@@ -3,7 +3,12 @@ import Cocoa
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var openMenuItem: NSMenuItem?
+    private var prefsMenuItem: NSMenuItem?
+    private var clearUnpinnedMenuItem: NSMenuItem?
+    private var clearAllMenuItem: NSMenuItem?
     private var launchAtLoginMenuItem: NSMenuItem?
+    private var accessibilityMenuItem: NSMenuItem?
+    private var quitMenuItem: NSMenuItem?
 
     private let store = ClipboardStore()
     private let hotKeyManager = HotKeyManager()
@@ -50,49 +55,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
             button.image = IconFactory.menuBarIcon()
-            button.toolTip = "Clipboard for macOS — 클립보드 기록"
+            button.toolTip = L10n.appTooltip
         }
 
         let menu = NSMenu()
 
-        let openItem = NSMenuItem(title: openMenuTitle(), action: #selector(togglePopup), keyEquivalent: "")
+        let openItem = NSMenuItem(title: "", action: #selector(togglePopup), keyEquivalent: "")
         openItem.target = self
         menu.addItem(openItem)
         self.openMenuItem = openItem
 
         menu.addItem(NSMenuItem.separator())
 
-        let prefsItem = NSMenuItem(title: "설정...", action: #selector(openPreferences), keyEquivalent: ",")
+        let prefsItem = NSMenuItem(title: "", action: #selector(openPreferences), keyEquivalent: ",")
         prefsItem.target = self
         menu.addItem(prefsItem)
+        self.prefsMenuItem = prefsItem
 
-        let clearItem = NSMenuItem(title: "기록 비우기 (고정 항목 유지)", action: #selector(clearUnpinnedHistory), keyEquivalent: "")
+        let clearItem = NSMenuItem(title: "", action: #selector(clearUnpinnedHistory), keyEquivalent: "")
         clearItem.target = self
         menu.addItem(clearItem)
+        self.clearUnpinnedMenuItem = clearItem
 
-        let clearAllItem = NSMenuItem(title: "모든 기록 지우기", action: #selector(clearAllHistory), keyEquivalent: "")
+        let clearAllItem = NSMenuItem(title: "", action: #selector(clearAllHistory), keyEquivalent: "")
         clearAllItem.target = self
         menu.addItem(clearAllItem)
+        self.clearAllMenuItem = clearAllItem
 
         menu.addItem(NSMenuItem.separator())
 
-        let loginItem = NSMenuItem(title: "로그인 시 자동 실행", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+        let loginItem = NSMenuItem(title: "", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
         loginItem.target = self
-        loginItem.state = LoginItemService.isEnabled ? .on : .off
         menu.addItem(loginItem)
         self.launchAtLoginMenuItem = loginItem
 
-        let accessItem = NSMenuItem(title: "손쉬운 사용 권한 설정...", action: #selector(openAccessibilitySettings), keyEquivalent: "")
+        let accessItem = NSMenuItem(title: "", action: #selector(openAccessibilitySettings), keyEquivalent: "")
         accessItem.target = self
         menu.addItem(accessItem)
+        self.accessibilityMenuItem = accessItem
 
         menu.addItem(NSMenuItem.separator())
 
-        let quitItem = NSMenuItem(title: "Clipboard for macOS 종료", action: #selector(quitApp), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: "", action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
+        self.quitMenuItem = quitItem
 
         statusItem.menu = menu
+        updateMenuLabels()
     }
 
     private func setupPopupAndPreferences() {
@@ -121,13 +131,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeyManager.register(AppSettings.shared.hotKey)
     }
 
-    private func openMenuTitle() -> String {
-        "클립보드 열기 (\(AppSettings.shared.hotKey.displayString))"
-    }
-
     private func updateMenuLabels() {
-        openMenuItem?.title = openMenuTitle()
+        statusItem.button?.toolTip = L10n.appTooltip
+        openMenuItem?.title = L10n.openClipboard(AppSettings.shared.hotKey.displayString)
+        prefsMenuItem?.title = L10n.settingsMenu
+        clearUnpinnedMenuItem?.title = L10n.clearUnpinnedMenu
+        clearAllMenuItem?.title = L10n.clearAllMenu
+        launchAtLoginMenuItem?.title = L10n.launchAtLoginMenu
         launchAtLoginMenuItem?.state = LoginItemService.isEnabled ? .on : .off
+        accessibilityMenuItem?.title = L10n.accessibilityMenu
+        quitMenuItem?.title = L10n.quitMenu
     }
 
     @objc private func handleSettingsChanged() {

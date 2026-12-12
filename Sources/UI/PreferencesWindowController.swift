@@ -1,12 +1,23 @@
 import Cocoa
 
 final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
+    private let languageControl = NSSegmentedControl()
     private let shortcutRecorder = ShortcutRecorderView()
     private let positionPopup = NSPopUpButton()
     private let maxItemsPopup = NSPopUpButton()
-    private let autoPasteCheckbox = NSButton(checkboxWithTitle: "항목 선택 시 바로 붙여넣기 (Cmd+V 자동 입력)", target: nil, action: nil)
-    private let launchAtLoginCheckbox = NSButton(checkboxWithTitle: "맥북 로그인 시 자동으로 Clipboard for macOS 실행", target: nil, action: nil)
+    private let autoPasteCheckbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    private let launchAtLoginCheckbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let accessibilityStatusLabel = NSTextField(labelWithString: "")
+
+    private let languageRowLabel = NSTextField(labelWithString: "")
+    private let shortcutRowLabel = NSTextField(labelWithString: "")
+    private let resetButton = NSButton(title: "", target: nil, action: nil)
+    private let shortcutHint = NSTextField(labelWithString: "")
+    private let positionRowLabel = NSTextField(labelWithString: "")
+    private let maxRowLabel = NSTextField(labelWithString: "")
+    private let openAccessButton = NSButton(title: "", target: nil, action: nil)
+    private let refreshButton = NSButton(title: "", target: nil, action: nil)
+    private let tipLabel = NSTextField(wrappingLabelWithString: "")
 
     var onHotKeyChanged: ((HotKeyConfig) -> Void)?
     var onRecordingStateChanged: ((Bool) -> Void)?
@@ -15,12 +26,12 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 450, height: 370),
+            contentRect: NSRect(x: 0, y: 0, width: 470, height: 410),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
-        window.title = "Clipboard for macOS 설정"
+        window.title = L10n.prefsTitle
         window.center()
         window.isReleasedWhenClosed = false
         super.init(window: window)
@@ -49,10 +60,23 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
             stack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -22)
         ])
 
+        // 0. Language toggle (한국어 / English)
+        let languageRow = makeLabeledRow(label: languageRowLabel)
+        languageControl.segmentCount = AppLanguage.allCases.count
+        for (idx, lang) in AppLanguage.allCases.enumerated() {
+            languageControl.setLabel(lang.displayName, forSegment: idx)
+            languageControl.setWidth(95, forSegment: idx)
+        }
+        languageControl.segmentStyle = .rounded
+        languageControl.target = self
+        languageControl.action = #selector(languageChanged)
+        languageRow.addArrangedSubview(languageControl)
+        stack.addArrangedSubview(languageRow)
+
         // 1. Shortcut row
-        let shortcutRow = makeLabeledRow(title: "호출 단축키")
+        let shortcutRow = makeLabeledRow(label: shortcutRowLabel)
         shortcutRecorder.translatesAutoresizingMaskIntoConstraints = false
-        shortcutRecorder.widthAnchor.constraint(equalToConstant: 210).isActive = true
+        shortcutRecorder.widthAnchor.constraint(equalToConstant: 215).isActive = true
         shortcutRecorder.heightAnchor.constraint(equalToConstant: 28).isActive = true
         shortcutRecorder.onChange = { [weak self] config in
             AppSettings.shared.hotKey = config
@@ -62,7 +86,8 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
             self?.onRecordingStateChanged?(recording)
         }
 
-        let resetButton = NSButton(title: "기본값", target: self, action: #selector(resetShortcutClicked))
+        resetButton.target = self
+        resetButton.action = #selector(resetShortcutClicked)
         resetButton.bezelStyle = .rounded
         resetButton.controlSize = .regular
 
@@ -70,27 +95,20 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         shortcutRow.addArrangedSubview(resetButton)
         stack.addArrangedSubview(shortcutRow)
 
-        let shortcutHint = NSTextField(labelWithString: "단축키 박스를 클릭한 뒤 원하는 조합(예: ⌥⇧V, ⌃⇧V, ⌘⇧S)을 누르세요.")
         shortcutHint.font = NSFont.systemFont(ofSize: 11)
         shortcutHint.textColor = .secondaryLabelColor
         stack.addArrangedSubview(shortcutHint)
 
         // 2. Popup position row
-        let positionRow = makeLabeledRow(title: "팝업 위치")
-        for pos in PopupPosition.allCases {
-            positionPopup.addItem(withTitle: pos.displayName)
-        }
+        let positionRow = makeLabeledRow(label: positionRowLabel)
         positionPopup.target = self
         positionPopup.action = #selector(positionChanged)
-        positionPopup.widthAnchor.constraint(equalToConstant: 210).isActive = true
+        positionPopup.widthAnchor.constraint(equalToConstant: 215).isActive = true
         positionRow.addArrangedSubview(positionPopup)
         stack.addArrangedSubview(positionRow)
 
         // 3. Max items row
-        let maxRow = makeLabeledRow(title: "최대 저장 개수")
-        for count in maxItemChoices {
-            maxItemsPopup.addItem(withTitle: "\(count)개")
-        }
+        let maxRow = makeLabeledRow(label: maxRowLabel)
         maxItemsPopup.target = self
         maxItemsPopup.action = #selector(maxItemsChanged)
         maxItemsPopup.widthAnchor.constraint(equalToConstant: 120).isActive = true
@@ -115,11 +133,13 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         accessRow.spacing = 10
 
         accessibilityStatusLabel.font = NSFont.systemFont(ofSize: 11.5)
-        let openAccessButton = NSButton(title: "손쉬운 사용 설정 열기", target: self, action: #selector(openAccessibilityClicked))
+        openAccessButton.target = self
+        openAccessButton.action = #selector(openAccessibilityClicked)
         openAccessButton.bezelStyle = .rounded
         openAccessButton.controlSize = .small
 
-        let refreshButton = NSButton(title: "새로고침", target: self, action: #selector(refreshAccessibilityClicked))
+        refreshButton.target = self
+        refreshButton.action = #selector(refreshAccessibilityClicked)
         refreshButton.bezelStyle = .rounded
         refreshButton.controlSize = .small
 
@@ -141,24 +161,22 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         divider2.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
 
         // 6. Screenshot tip box
-        let tipLabel = NSTextField(wrappingLabelWithString: "💡 스크린샷 여러 장을 클립보드에 바로 저장하려면:\n⌘⇧5 → 옵션 → 저장 위치를 '클립보드'로 바꾸거나, ⌃⌘⇧4 로 캡처하세요.")
         tipLabel.font = NSFont.systemFont(ofSize: 11.5)
         tipLabel.textColor = .secondaryLabelColor
-        tipLabel.preferredMaxLayoutWidth = 406
+        tipLabel.preferredMaxLayoutWidth = 426
         stack.addArrangedSubview(tipLabel)
     }
 
-    private func makeLabeledRow(title: String) -> NSStackView {
+    private func makeLabeledRow(label: NSTextField) -> NSStackView {
         let row = NSStackView()
         row.orientation = .horizontal
         row.alignment = .centerY
         row.spacing = 10
 
-        let label = NSTextField(labelWithString: title)
         label.font = NSFont.systemFont(ofSize: 13, weight: .medium)
         label.alignment = .right
         label.translatesAutoresizingMaskIntoConstraints = false
-        label.widthAnchor.constraint(equalToConstant: 96).isActive = true
+        label.widthAnchor.constraint(equalToConstant: 112).isActive = true
 
         row.addArrangedSubview(label)
         return row
@@ -171,12 +189,37 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func syncFromSettings() {
+        window?.title = L10n.prefsTitle
+        languageRowLabel.stringValue = L10n.languageLabel
+        shortcutRowLabel.stringValue = L10n.shortcutLabel
+        resetButton.title = L10n.resetDefaultButton
+        shortcutHint.stringValue = L10n.shortcutHint
+        positionRowLabel.stringValue = L10n.positionLabel
+        maxRowLabel.stringValue = L10n.maxItemsLabel
+        autoPasteCheckbox.title = L10n.autoPasteCheckbox
+        launchAtLoginCheckbox.title = L10n.launchAtLoginCheckbox
+        openAccessButton.title = L10n.openAccessButton
+        refreshButton.title = L10n.refreshButton
+        tipLabel.stringValue = L10n.screenshotTip
+
+        if let langIdx = AppLanguage.allCases.firstIndex(of: AppSettings.shared.language) {
+            languageControl.selectedSegment = langIdx
+        }
+
         shortcutRecorder.hotKey = AppSettings.shared.hotKey
 
+        positionPopup.removeAllItems()
+        for pos in PopupPosition.allCases {
+            positionPopup.addItem(withTitle: pos.displayName)
+        }
         if let posIdx = PopupPosition.allCases.firstIndex(of: AppSettings.shared.popupPosition) {
             positionPopup.selectItem(at: posIdx)
         }
 
+        maxItemsPopup.removeAllItems()
+        for count in maxItemChoices {
+            maxItemsPopup.addItem(withTitle: L10n.itemCount(count))
+        }
         if let maxIdx = maxItemChoices.firstIndex(of: AppSettings.shared.maxItems) {
             maxItemsPopup.selectItem(at: maxIdx)
         } else {
@@ -191,16 +234,24 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     private func refreshAccessibilityStatus() {
         let trusted = PasteService.isAccessibilityTrusted(prompt: false)
         if trusted {
-            accessibilityStatusLabel.stringValue = "손쉬운 사용 권한: 허용됨 ✓"
+            accessibilityStatusLabel.stringValue = L10n.accessGranted
             accessibilityStatusLabel.textColor = .systemGreen
         } else {
-            accessibilityStatusLabel.stringValue = "손쉬운 사용 권한: 필요함"
+            accessibilityStatusLabel.stringValue = L10n.accessNeeded
             accessibilityStatusLabel.textColor = .systemOrange
         }
     }
 
     func windowWillClose(_ notification: Notification) {
         shortcutRecorder.stopRecording()
+    }
+
+    @objc private func languageChanged() {
+        let idx = languageControl.selectedSegment
+        if idx >= 0, idx < AppLanguage.allCases.count {
+            AppSettings.shared.language = AppLanguage.allCases[idx]
+            syncFromSettings()
+        }
     }
 
     @objc private func resetShortcutClicked() {

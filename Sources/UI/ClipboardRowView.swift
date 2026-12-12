@@ -195,8 +195,10 @@ final class ClipboardRowView: NSView {
             indexBadgeLabel.isHidden = false
         }
 
-        let pinPrefix = item.isPinned ? "고정됨 · " : ""
+        let pinPrefix = item.isPinned ? L10n.pinnedPrefix : ""
         metaLabel.stringValue = "\(pinPrefix)\(item.relativeTimeString)"
+        pinButton.toolTip = L10n.pinTooltip
+        deleteButton.toolTip = L10n.deleteTooltip
 
         if let pinImg = IconFactory.symbolImage(name: item.isPinned ? "pin.fill" : "pin", fallbackText: "📌") {
             pinButton.image = pinImg

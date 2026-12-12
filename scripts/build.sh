@@ -41,6 +41,7 @@ fi
 
 SDK_PATH="$(xcrun --show-sdk-path)"
 SOURCES=(
+  "$ROOT_DIR/Sources/Models/L10n.swift"
   "$ROOT_DIR/Sources/Models/ClipboardItem.swift"
   "$ROOT_DIR/Sources/Models/AppSettings.swift"
   "$ROOT_DIR/Sources/Services/ClipboardStore.swift"

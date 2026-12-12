@@ -14,17 +14,20 @@ RESOURCES_DIR="$CONTENTS_DIR/Resources"
 UNIVERSAL=false
 INSTALL=false
 MAKE_ZIP=false
+MAKE_DMG=false
 
 for arg in "$@"; do
   case "$arg" in
     --universal) UNIVERSAL=true ;;
     --install)   INSTALL=true ;;
     --zip)       MAKE_ZIP=true ;;
+    --dmg)       MAKE_DMG=true ;;
     -h|--help)
-      echo "Usage: $0 [--universal] [--install] [--zip]"
+      echo "Usage: $0 [--universal] [--install] [--zip] [--dmg]"
       echo "  --universal  Build Universal Binary (x86_64 macOS 10.15+ & arm64 macOS 11.0+)"
       echo "  --install    Copy '${APP_BUNDLE_NAME}.app' to /Applications"
       echo "  --zip        Package build/${ARCHIVE_PREFIX}-*.zip"
+      echo "  --dmg        Package build/${ARCHIVE_PREFIX}-*.dmg (with Applications shortcut)"
       exit 0
       ;;
     *)
@@ -49,6 +52,7 @@ SOURCES=(
   "$ROOT_DIR/Sources/Services/PasteService.swift"
   "$ROOT_DIR/Sources/Services/LoginItemService.swift"
   "$ROOT_DIR/Sources/Services/SystemScreenshotService.swift"
+  "$ROOT_DIR/Sources/Services/AppMover.swift"
   "$ROOT_DIR/Sources/UI/IconFactory.swift"
   "$ROOT_DIR/Sources/UI/ClipboardRowView.swift"
   "$ROOT_DIR/Sources/UI/ClipboardPopupController.swift"
@@ -128,14 +132,34 @@ codesign --force --deep --sign - "$APP_BUNDLE"
 echo "==> Built: $APP_BUNDLE"
 file "$MACOS_DIR/$EXECUTABLE_NAME"
 
+if $UNIVERSAL; then
+  ARTIFACT_SUFFIX="Universal"
+else
+  ARTIFACT_SUFFIX="$(uname -m)"
+fi
+
 if $MAKE_ZIP; then
-  if $UNIVERSAL; then
-    ZIP_NAME="${ARCHIVE_PREFIX}-Universal.zip"
-  else
-    ZIP_NAME="${ARCHIVE_PREFIX}-$(uname -m).zip"
-  fi
+  ZIP_NAME="${ARCHIVE_PREFIX}-${ARTIFACT_SUFFIX}.zip"
   echo "==> Creating archive: $BUILD_DIR/$ZIP_NAME"
+  rm -f "$BUILD_DIR/$ZIP_NAME"
   (cd "$BUILD_DIR" && ditto -c -k --sequesterRsrc --keepParent "${APP_BUNDLE_NAME}.app" "$ZIP_NAME")
+fi
+
+if $MAKE_DMG; then
+  DMG_NAME="${ARCHIVE_PREFIX}-${ARTIFACT_SUFFIX}.dmg"
+  DMG_STAGE="$BUILD_DIR/dmg-stage"
+  echo "==> Creating DMG installer: $BUILD_DIR/$DMG_NAME"
+  rm -rf "$DMG_STAGE" "$BUILD_DIR/$DMG_NAME"
+  mkdir -p "$DMG_STAGE"
+  cp -R "$APP_BUNDLE" "$DMG_STAGE/"
+  ln -s /Applications "$DMG_STAGE/Applications"
+  hdiutil create \
+    -volname "$APP_BUNDLE_NAME" \
+    -srcfolder "$DMG_STAGE" \
+    -ov \
+    -format UDZO \
+    "$BUILD_DIR/$DMG_NAME"
+  rm -rf "$DMG_STAGE"
 fi
 
 if $INSTALL; then

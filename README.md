@@ -35,9 +35,9 @@ Windows-style clipboard history (`Win + V`) for macOS — remember multiple scre
 
 ### Installation
 
-#### Option 1: Download Pre-built Universal App (Recommended)
-1. Download `Clipboard-for-macOS-Universal.zip` from [Releases](https://github.com/yisatgod01/clipboard-for-macos/releases) and unzip it
-2. Move `Clipboard for macOS.app` into your `/Applications` folder
+#### Option 1: Download Pre-built DMG Installer (Recommended)
+1. Download **`Clipboard-for-macOS-Universal.dmg`** from [Releases](https://github.com/yisatgod01/clipboard-for-macos/releases) and double-click it
+2. Drag **`Clipboard for macOS.app`** onto the **`Applications`** folder shortcut inside the window
 3. On first launch, if macOS shows an unverified developer warning, right-click the app → **Open**, or run once in Terminal:
    ```bash
    xattr -cr "/Applications/Clipboard for macOS.app"
@@ -95,9 +95,9 @@ On first launch, **Clipboard for macOS** opens a quick Setup Guide for:
 
 ### 설치 방법
 
-#### 방법 1: GitHub Releases에서 바로 다운로드 (추천)
-1. [Releases](https://github.com/yisatgod01/clipboard-for-macos/releases) 페이지에서 `Clipboard-for-macOS-Universal.zip` 다운로드 후 압축 해제
-2. `Clipboard for macOS.app`을 `응용 프로그램(Applications)` 폴더로 이동
+#### 방법 1: DMG 설치 파일로 바로 다운로드 (추천)
+1. [Releases](https://github.com/yisatgod01/clipboard-for-macos/releases) 페이지에서 **`Clipboard-for-macOS-Universal.dmg`** 다운로드 후 더블클릭
+2. 열린 창에서 **`Clipboard for macOS.app`**을 옆의 **`Applications`** 폴더 아이콘으로 드래그
 3. 처음 실행 시 macOS 보안 경고가 뜨면 **우클릭 → 열기** 또는 터미널에서 아래 명령어 1회 실행:
    ```bash
    xattr -cr "/Applications/Clipboard for macOS.app"

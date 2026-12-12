@@ -18,6 +18,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var onboardingController = OnboardingWindowController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if AppMover.promptToMoveIfNeeded() {
+            NSApp.terminate(nil)
+            return
+        }
+
         if isAnotherInstanceRunning() {
             NSApp.terminate(nil)
             return

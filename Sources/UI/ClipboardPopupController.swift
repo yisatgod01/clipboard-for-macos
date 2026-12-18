@@ -446,13 +446,15 @@ final class ClipboardPopupController: NSObject, NSWindowDelegate, NSTableViewDat
         reloadData(selectFirst: true)
         positionPanel()
 
+        if NSApp.isHidden {
+            NSApp.unhideWithoutActivation()
+        }
+        panel.orderFrontRegardless()
         if focusSearch {
-            NSApp.activate(ignoringOtherApps: true)
-            panel.makeKeyAndOrderFront(nil)
+            // Non-activating panel becomes key without deactivating the user's current app/window.
+            // Closing the panel immediately returns key focus to the exact same window and text field.
+            panel.makeKey()
             panel.makeFirstResponder(searchField)
-        } else {
-            // Auto-shown on screenshot capture: display immediately without stealing focus
-            panel.orderFrontRegardless()
         }
 
         installMonitors()

@@ -19,6 +19,10 @@ enum AppLanguage: String, CaseIterable {
     }
 }
 
+enum AppLinks {
+    static let buyMeACoffee = URL(string: "https://buymeacoffee.com/yisatgod01")!
+}
+
 enum L10n {
     private static var lang: AppLanguage { AppSettings.shared.language }
 
@@ -40,6 +44,7 @@ enum L10n {
     static var clearAllMenu: String { t("모든 기록 지우기", "Clear All History") }
     static var launchAtLoginMenu: String { t("로그인 시 자동 실행", "Launch at Login") }
     static var accessibilityMenu: String { t("손쉬운 사용 권한 설정...", "Accessibility Permissions...") }
+    static var supportMenu: String { t("☕ 개발 후원하기 (Buy Me a Coffee)...", "☕ Buy Me a Coffee...") }
     static var quitMenu: String { t("Clipboard for macOS 종료", "Quit Clipboard for macOS") }
 
     static var searchPlaceholder: String { t("검색... (텍스트 / 이미지)", "Search... (Text / Image)") }
@@ -153,6 +158,13 @@ enum L10n {
     static var switchToClipboardButton: String { t("클립보드로 변경", "Set to Clipboard") }
     static var restoreToFileButton: String { t("파일 저장으로 복원", "Restore File Save") }
     static var openSetupGuideButton: String { t("초기 설정 안내 보기", "Open Setup Guide") }
+    static var supportButton: String { t("☕ 개발 후원하기", "☕ Buy Me a Coffee") }
+    static var supportHint: String {
+        t(
+            "100% 무료 오픈소스 · Apple 공증(연 $99) 후원 목표",
+            "Free & open-source · Supporting Apple Notarization ($99/yr)"
+        )
+    }
 
     static func popupPositionName(_ pos: PopupPosition) -> String {
         switch pos {

@@ -15,6 +15,8 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     private let macOSScreenshotStatusLabel = NSTextField(labelWithString: "")
     private let toggleScreenshotTargetButton = NSButton(title: "", target: nil, action: nil)
     private let openGuideButton = NSButton(title: "", target: nil, action: nil)
+    private let supportButton = NSButton(title: "", target: nil, action: nil)
+    private let supportHintLabel = NSTextField(labelWithString: "")
 
     private let languageRowLabel = NSTextField(labelWithString: "")
     private let shortcutRowLabel = NSTextField(labelWithString: "")
@@ -34,7 +36,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 495, height: 470),
+            contentRect: NSRect(x: 0, y: 0, width: 495, height: 496),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -211,10 +213,27 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         openGuideButton.bezelStyle = .rounded
         openGuideButton.controlSize = .small
 
+        let bottomActionRow = NSStackView()
+        bottomActionRow.orientation = .horizontal
+        bottomActionRow.alignment = .centerY
+        bottomActionRow.spacing = 8
+
+        supportButton.target = self
+        supportButton.action = #selector(openSupportClicked)
+        supportButton.bezelStyle = .rounded
+        supportButton.controlSize = .small
+
+        bottomActionRow.addArrangedSubview(openGuideButton)
+        bottomActionRow.addArrangedSubview(supportButton)
+
         sysScreenshotRow.addArrangedSubview(macOSScreenshotStatusLabel)
         sysScreenshotRow.addArrangedSubview(toggleScreenshotTargetButton)
         stack.addArrangedSubview(sysScreenshotRow)
-        stack.addArrangedSubview(openGuideButton)
+        stack.addArrangedSubview(bottomActionRow)
+
+        supportHintLabel.font = NSFont.systemFont(ofSize: 11)
+        supportHintLabel.textColor = .secondaryLabelColor
+        stack.addArrangedSubview(supportHintLabel)
     }
 
     private func makeLabeledRow(label: NSTextField) -> NSStackView {
@@ -256,6 +275,8 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         openAccessButton.title = L10n.openAccessButton
         refreshButton.title = L10n.refreshButton
         openGuideButton.title = L10n.openSetupGuideButton
+        supportButton.title = L10n.supportButton
+        supportHintLabel.stringValue = L10n.supportHint
 
         if let langIdx = AppLanguage.allCases.firstIndex(of: AppSettings.shared.language) {
             languageControl.selectedSegment = langIdx
@@ -410,5 +431,9 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func openGuideClicked() {
         onOpenSetupGuide?()
+    }
+
+    @objc private func openSupportClicked() {
+        NSWorkspace.shared.open(AppLinks.buyMeACoffee)
     }
 }

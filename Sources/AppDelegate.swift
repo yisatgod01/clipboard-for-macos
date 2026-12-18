@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var clearAllMenuItem: NSMenuItem?
     private var launchAtLoginMenuItem: NSMenuItem?
     private var accessibilityMenuItem: NSMenuItem?
+    private var supportMenuItem: NSMenuItem?
     private var quitMenuItem: NSMenuItem?
 
     private let store = ClipboardStore()
@@ -134,6 +135,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
+        let supportItem = NSMenuItem(title: "", action: #selector(openBuyMeACoffee), keyEquivalent: "")
+        supportItem.target = self
+        menu.addItem(supportItem)
+        self.supportMenuItem = supportItem
+
+        menu.addItem(NSMenuItem.separator())
+
         let quitItem = NSMenuItem(title: "", action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
@@ -183,6 +191,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         launchAtLoginMenuItem?.title = L10n.launchAtLoginMenu
         launchAtLoginMenuItem?.state = LoginItemService.isEnabled ? .on : .off
         accessibilityMenuItem?.title = L10n.accessibilityMenu
+        supportMenuItem?.title = L10n.supportMenu
         quitMenuItem?.title = L10n.quitMenu
     }
 
@@ -225,6 +234,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openAccessibilitySettings() {
         PasteService.openAccessibilitySettings()
+    }
+
+    @objc private func openBuyMeACoffee() {
+        NSWorkspace.shared.open(AppLinks.buyMeACoffee)
     }
 
     @objc private func quitApp() {

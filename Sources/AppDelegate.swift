@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var launchAtLoginMenuItem: NSMenuItem?
     private var accessibilityMenuItem: NSMenuItem?
     private var supportMenuItem: NSMenuItem?
+    private var versionMenuItem: NSMenuItem?
     private var quitMenuItem: NSMenuItem?
 
     private let store = ClipboardStore()
@@ -140,6 +141,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(supportItem)
         self.supportMenuItem = supportItem
 
+        let versionItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        versionItem.isEnabled = false
+        menu.addItem(versionItem)
+        self.versionMenuItem = versionItem
+
         menu.addItem(NSMenuItem.separator())
 
         let quitItem = NSMenuItem(title: "", action: #selector(quitApp), keyEquivalent: "q")
@@ -192,6 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         launchAtLoginMenuItem?.state = LoginItemService.isEnabled ? .on : .off
         accessibilityMenuItem?.title = L10n.accessibilityMenu
         supportMenuItem?.title = L10n.supportMenu
+        versionMenuItem?.title = L10n.versionMenu
         quitMenuItem?.title = L10n.quitMenu
     }
 

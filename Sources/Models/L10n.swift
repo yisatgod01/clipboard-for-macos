@@ -23,6 +23,13 @@ enum AppLinks {
     static let buyMeACoffee = URL(string: "https://buymeacoffee.com/yisatgod01")!
 }
 
+enum AppInfo {
+    static var versionString: String {
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
+        return "v\(short)"
+    }
+}
+
 enum L10n {
     private static var lang: AppLanguage { AppSettings.shared.language }
 
@@ -165,6 +172,8 @@ enum L10n {
             "Free & open-source · Supporting Apple Notarization ($99/yr)"
         )
     }
+    static var versionLabel: String { t("버전 \(AppInfo.versionString)", "Version \(AppInfo.versionString)") }
+    static var versionMenu: String { "Clipboard for macOS \(AppInfo.versionString)" }
 
     static func popupPositionName(_ pos: PopupPosition) -> String {
         switch pos {

@@ -16,6 +16,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     private let toggleScreenshotTargetButton = NSButton(title: "", target: nil, action: nil)
     private let openGuideButton = NSButton(title: "", target: nil, action: nil)
     private let supportButton = NSButton(title: "", target: nil, action: nil)
+    private let versionLabel = NSTextField(labelWithString: "")
     private let supportHintLabel = NSTextField(labelWithString: "")
 
     private let languageRowLabel = NSTextField(labelWithString: "")
@@ -217,19 +218,30 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         bottomActionRow.orientation = .horizontal
         bottomActionRow.alignment = .centerY
         bottomActionRow.spacing = 8
+        bottomActionRow.translatesAutoresizingMaskIntoConstraints = false
 
         supportButton.target = self
         supportButton.action = #selector(openSupportClicked)
         supportButton.bezelStyle = .rounded
         supportButton.controlSize = .small
 
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        versionLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        versionLabel.textColor = .secondaryLabelColor
+        versionLabel.alignment = .right
+
         bottomActionRow.addArrangedSubview(openGuideButton)
         bottomActionRow.addArrangedSubview(supportButton)
+        bottomActionRow.addArrangedSubview(spacer)
+        bottomActionRow.addArrangedSubview(versionLabel)
 
         sysScreenshotRow.addArrangedSubview(macOSScreenshotStatusLabel)
         sysScreenshotRow.addArrangedSubview(toggleScreenshotTargetButton)
         stack.addArrangedSubview(sysScreenshotRow)
         stack.addArrangedSubview(bottomActionRow)
+        bottomActionRow.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
 
         supportHintLabel.font = NSFont.systemFont(ofSize: 11)
         supportHintLabel.textColor = .secondaryLabelColor
@@ -276,6 +288,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         refreshButton.title = L10n.refreshButton
         openGuideButton.title = L10n.openSetupGuideButton
         supportButton.title = L10n.supportButton
+        versionLabel.stringValue = L10n.versionLabel
         supportHintLabel.stringValue = L10n.supportHint
 
         if let langIdx = AppLanguage.allCases.firstIndex(of: AppSettings.shared.language) {
